@@ -12,6 +12,7 @@ const { getVersion } = require('./version.cjs');
 const { PROTOCOL_TIMEOUT_MS } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+const { consumeBackendFlags } = require('./lib/browser-backend.cjs');
 
 // FBF.SVG (Frame-By-Frame SVG, https://github.com/Emasoft/svg2fbf) helper.
 // Used by --fbf-frame N to pin PROSKENION to a specific frame so the
@@ -469,7 +470,7 @@ function printHelp() {
  * @returns {CLIOptions} Parsed options
  */
 function parseArgs(argv) {
-  const args = argv.slice(2);
+  const args = consumeBackendFlags(argv.slice(2));
 
   // Check for --help
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {

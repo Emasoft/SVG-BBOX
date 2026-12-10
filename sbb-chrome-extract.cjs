@@ -75,6 +75,7 @@ const { getVersion } = require('./version.cjs');
 const { PROTOCOL_TIMEOUT_MS } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+const { consumeBackendFlags } = require('./lib/browser-backend.cjs');
 const { printError, printSuccess, printInfo, printBanner, runCLI } = require('./lib/cli-utils.cjs');
 // SECURITY: Import security utilities
 const { SHELL_METACHARACTERS, SVGBBoxError } = require('./lib/security-utils.cjs');
@@ -673,7 +674,7 @@ function readBatchFile(batchFilePath) {
  * @returns {ParsedOptions} Parsed options object
  */
 function parseArgs(argv) {
-  const args = argv.slice(2);
+  const args = consumeBackendFlags(argv.slice(2));
 
   // Check for --help
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {

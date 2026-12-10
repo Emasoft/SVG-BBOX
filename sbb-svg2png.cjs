@@ -69,6 +69,7 @@ const sharp = require('sharp');
 // Connects to shared Chromium when $SBB_BROWSER_WS is set (test runs);
 // launches fresh Chromium otherwise (end-user CLI invocations).
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+const { consumeBackendFlags } = require('./lib/browser-backend.cjs');
 
 /**
  * @typedef {Object} CLIOptions
@@ -629,7 +630,7 @@ function printHelp() {
  * @returns {CLIOptions} Parsed CLI options
  */
 function parseArgs(argv) {
-  const args = argv.slice(2);
+  const args = consumeBackendFlags(argv.slice(2));
 
   // Check for --help / --version BEFORE any other parsing so users without
   // valid arguments can still discover the tool.

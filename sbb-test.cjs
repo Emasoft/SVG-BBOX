@@ -52,6 +52,7 @@ const { extractFbfFrame } = require('./lib/fbf.cjs');
 const { BROWSER_TIMEOUT_MS, PROTOCOL_TIMEOUT_MS } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+const { consumeBackendFlags, resolveBackend } = require('./lib/browser-backend.cjs');
 // WHY the one finder: launch fallbacks walk the same browser list as every
 // other svg-bbox tool (TRDD-60I023AM).
 const { findBrowser, listBrowsers } = require('./lib/ensure-browser.cjs');
@@ -150,6 +151,14 @@ async function launchBrowserWithFallback(errorLogMessages, deps = {}) {
     errorLogMessages.push(
       '[launch] Failed to launch the detected browser with Puppeteer: ' + firstError
     );
+  }
+
+  // WHY no fallback for a chosen backend: the fallback below launches with
+  // Puppeteer, which would silently replace the backend the user asked for.
+  const { backend, source } = resolveBackend();
+  // "auto" may have resolved to Puppeteer, so it keeps the fallback.
+  if (source === 'explicit' && backend !== 'puppeteer' && backend !== 'auto') {
+    throw new Error(`The "${backend}" backend you chose failed to start: ${firstError}`);
   }
 
   // Fallback: every other browser the finder lists.
@@ -320,7 +329,7 @@ function showVersion() {
  * @returns {Promise<void>} Resolves when test completes, writes results to JSON and log files
  */
 async function runTest() {
-  const args = process.argv.slice(2);
+  const args = consumeBackendFlags(process.argv.slice(2));
 
   // WHY: Print banner at the very start for consistent CLI branding
   printBanner('sbb-test', { quiet: false, json: false });
