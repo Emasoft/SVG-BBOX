@@ -1,10 +1,10 @@
 ---
 trdd-id: UD8U4WOC
 title: Selectable browser backends and flags
-column: dev
+column: human_review
 status: tasked
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-10T19:13:07+0100
+updated: 2026-12-10T19:28:43+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
