@@ -1,0 +1,59 @@
+---
+trdd-id: AU1P7GM7
+title: SVG-BBOX v1.4.0 release readiness
+column: dev
+status: tasked
+created: 2026-12-10T10:03:37+0100
+updated: 2026-12-10T10:04:23+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:03:37+0100
+npt: [V999SULO, ZO4NS1G0, DMFM95Z5, 8G833VWR]
+---
+
+# SVG-BBOX v1.4.0 release readiness
+
+## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-12-10
+
+- Plan approved by the user on 2026-12-10. Execution started at Phase 0.
+- Done: interrupted tree restored (stray svg-bbox self-dependency removed, fixture restored). Backup: reports_dev/svg-bbox-plan/interrupted-tree.patch (gitignored).
+- NEXT ACTION: credential ignore rules, stash report, then prove Brave drives the CLIs. Create the remaining cards only after that gate.
+- Workers get card text, not the plan file.
+- Gotcha: on the development machine a global git core.hooksPath shadows .git/hooks, so the repo pre-commit and pre-push hooks never run. The full test suite must be run by hand before a push.
+- Gotcha: vitest globalSetup launches a browser for every run, so export SVG_BBOX_BROWSER_PATH and SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1 until autodetection lands.
+
+## Goal and the user words
+
+- "ok, now very carefully enter plan mode, examine all the data we got, get an overview of the project codebase functionalities and flows, read the docs and the readme, read the commit messages, examine the comments, verify every assumption, and plan the necessary changes to get the project up to date and bug free, planning step by step, with detailed actionable steps and verifications steps in between. Meadure everything, including performances, test coverage, outdated libraries, etc. plan the fixes accurately, execute the plan, reminding the fact that there was a big issue under repair but it was interrupted in the middle, so there are clearly elements unfinished or broken in the code that you must detect and understand before fixing them. then when you fixed and updated everything, and the project is good for production again, including the publishing pipeline, create a new release and publish on github."
+- "one important point: chrome is not installed on this machine. i use brave now."
+- "there are circumstances where the direct connection is needed. just provide it ss an option in SVG-BBOX, making sure to autodetect the installed chrome-based browsers."
+- "you have my authorization to do everything you need. i trust you. so solve all issues."
+- "verify that you are planning a full automated detection and use of the available chrome-based browsers, plus the flexibility of using and controlling them directly or via puppeteer or google browser dev  kit."
+- Choices: all Chromium family; security fixes plus safe minors; majors one per commit only if green.
+
+## Reconciled decisions
+
+- Backend selection uses one flag --backend (puppeteer default, puppeteer-attach, cdp, cdp-attach, undetectable, launcher, auto) and env SVG_BBOX_BACKEND; --cdp-url gives the attach address. The older names --cdp, --cdp-port and SVG_BBOX_DIRECT_CDP from the plan text are dropped.
+- Browser precedence: --browser-path or SVG_BBOX_BROWSER_PATH, then PUPPETEER_EXECUTABLE_PATH, CHROME_PATH or CHROME_BIN, SVG_BBOX_BROWSER=<id>, then auto order.
+- CI rehearsal: a baseline run on unchanged HEAD during the measurement phase, and a final run after the pipeline repair.
+- release_conf tests.enabled stays false (CI is the gate); the stale comment is replaced.
+- The npm publish needs one explicit user confirmation.
+
+## Acceptance
+
+- [ ] Every derived card is terminal
+- [ ] Full test suite green locally and CI green on the release commit
+- [ ] svg-bbox drives Brave with no environment variable set, on every backend that can run here
+- [ ] The eight GitHub issues are fixed and covered by tests
+- [ ] v1.4.0 published (GitHub release and npm) and post-publish checks pass
+
+## Approval log
+
+- 2026-12-10T10:03:37+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
