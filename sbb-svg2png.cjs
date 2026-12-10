@@ -64,7 +64,11 @@ const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
 // WHY: sharp is used for PNG-to-JPEG conversion with 100% quality
-const sharp = require('sharp');
+// WHY the cast: sharp 0.35 top-level "types" is ESM (export default); with
+// moduleResolution "node" tsc reads it and sees require('sharp') as non-callable.
+const sharp = /** @type {typeof import('sharp').default} */ (
+  /** @type {unknown} */ (require('sharp'))
+);
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 // Connects to shared Chromium when $SBB_BROWSER_WS is set (test runs);
 // launches fresh Chromium otherwise (end-user CLI invocations).

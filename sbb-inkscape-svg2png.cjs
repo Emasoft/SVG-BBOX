@@ -18,7 +18,11 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { getVersion } = require('./version.cjs');
 // WHY: sharp is used for PNG-to-JPEG conversion with 100% quality
-const sharp = require('sharp');
+// WHY the cast: sharp 0.35 top-level "types" is ESM (export default); with
+// moduleResolution "node" tsc reads it and sees require('sharp') as non-callable.
+const sharp = /** @type {typeof import('sharp').default} */ (
+  /** @type {unknown} */ (require('sharp'))
+);
 
 const execFilePromise = promisify(execFile);
 
