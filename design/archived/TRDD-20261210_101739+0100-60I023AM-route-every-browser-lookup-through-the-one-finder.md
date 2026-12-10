@@ -1,10 +1,10 @@
 ---
 trdd-id: 60I023AM
 title: Route every browser lookup through the one finder
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:17:39+0100
-updated: 2026-12-10T11:55:23+0100
+updated: 2026-12-10T13:21:50+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor
@@ -18,6 +18,7 @@ approval-datetime: 2026-12-10T10:17:39+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [40c40fe]
 ---
 
 # Route every browser lookup through the one finder
@@ -35,15 +36,16 @@ Do after the detection card. Other places pick a browser on their own and miss B
 
 ## Acceptance
 
-- [ ] Preview opening picks the detected browser (unit test with a stub spawn)
-- [ ] sbb-test runs with Brave with no environment variable
-- [ ] Playwright config uses the detected executable path when channel chrome is not installed
-- [ ] Single test files for the changed modules pass
+- [x] Preview opening picks the detected browser (unit test with a stub spawn)
+- [x] sbb-test runs with Brave with no environment variable
+- [x] Playwright config uses the detected executable path when channel chrome is not installed
+- [x] Single test files for the changed modules pass
 
 ## Approval log
 
 - 2026-12-10T10:17:39+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T11:55:23+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T13:21:50+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
 
 ## Notes
 

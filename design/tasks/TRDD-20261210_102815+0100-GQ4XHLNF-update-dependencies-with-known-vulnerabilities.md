@@ -4,7 +4,7 @@ title: Update dependencies with known vulnerabilities
 column: todo
 status: tasked
 created: 2026-12-10T10:28:15+0100
-updated: 2026-12-10T10:34:10+0100
+updated: 2026-12-10T13:11:43+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: security
@@ -32,3 +32,7 @@ After the bug fixes. Pass --minimum-release-age=0 on every bun add (a configured
 ## Approval log
 
 - 2026-12-10T10:28:15+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+bun why ws (2026-12-10): after the direct devDependency bump to ws 8.23.2, two vulnerable copies remain: ws 8.19.0 (runtime, via puppeteer-core 24.35.0) and ws 8.18.3 (dev, via happy-dom 20.3.1 and jsdom 27.4.0). Both are below the fixed 8.23.0.

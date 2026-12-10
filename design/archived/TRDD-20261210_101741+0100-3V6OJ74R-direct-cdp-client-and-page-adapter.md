@@ -1,10 +1,10 @@
 ---
 trdd-id: 3V6OJ74R
 title: Direct CDP client and page adapter
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:17:41+0100
-updated: 2026-12-10T11:55:24+0100
+updated: 2026-12-10T13:21:40+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -18,6 +18,7 @@ approval-datetime: 2026-12-10T10:17:41+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [9ba3aa0]
 ---
 
 # Direct CDP client and page adapter
@@ -33,10 +34,11 @@ Isolation: Target.createBrowserContext per run, disposed on exit. Pending calls 
 
 ## Acceptance
 
-- [ ] Unit tests against a fake CDP endpoint cover id matching, timeout, socket close, exceptionDetails and context disposal
-- [ ] bun run typecheck passes for the new file
+- [x] Unit tests against a fake CDP endpoint cover id matching, timeout, socket close, exceptionDetails and context disposal
+- [x] bun run typecheck passes for the new file
 
 ## Approval log
 
 - 2026-12-10T10:17:41+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T11:55:24+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T13:21:40+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
