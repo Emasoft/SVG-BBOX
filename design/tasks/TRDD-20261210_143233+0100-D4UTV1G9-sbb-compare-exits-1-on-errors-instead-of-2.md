@@ -1,10 +1,10 @@
 ---
 trdd-id: D4UTV1G9
 title: sbb-compare exits 1 on errors instead of 2
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T14:32:33+0100
-updated: 2026-12-10T14:32:49+0100
+updated: 2026-12-10T14:38:27+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -38,3 +38,8 @@ Fix: give the thrown error exitCode 2. Update the help EXIT CODES block, tests/u
 ## Approval log
 
 - 2026-12-10T14:32:33+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T14:38:27+0100 — column → dev by main-agent@svg-bbox.
+
+## Notes
+
+2026-12-10 traced. Argument errors are a second path: parseArgs runs at the top of main() before the try and throws a plain Error, which getExitCode maps to 1. The fix must wrap main() so both paths exit 2. tests/integration/sbb-compare.test.js runCommandWithExitCode already treats 2 as the error code. No exit code table in README.md or API.md. Assigned to the UD8U4WOC worker as its first step, because both edit sbb-compare.cjs; this replaces the instruction above to wait for UD8U4WOC.
