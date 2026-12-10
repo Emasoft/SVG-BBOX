@@ -4,7 +4,7 @@ title: Detect every installed Chromium-family browser
 column: dev
 status: tasked
 created: 2026-12-10T10:17:38+0100
-updated: 2026-12-10T10:50:13+0100
+updated: 2026-12-10T11:25:42+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -55,3 +55,4 @@ Today findBrowser() only knows Chrome and Chromium, so a Brave-only machine woul
 - Rejecting a relative explicit browser path is a behaviour change; list it in the changelog.
 - tests/unit/ensure-browser.test.js 'should be able to launch browser with detected path' downloads Chrome into the real ~/.cache/puppeteer even with SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1 set, and left a broken install. The tests must use a temp cache or a stub and never download.
 - Deviation from the approved plan: no memoization of the browser scan. It is a few dozen existsSync calls, and a cache would need resetting whenever tests change the environment.
+- 2026-12-10 Precedence changed after review: CHROME_PATH and CHROME_BIN rank after Puppeteer's bundled browser, because CI runners set CHROME_BIN and it would silently switch the rendering browser. Order: SVG_BBOX_BROWSER_PATH, PUPPETEER_EXECUTABLE_PATH, SVG_BBOX_BROWSER, bundled, CHROME_PATH, CHROME_BIN, system, Playwright cache.

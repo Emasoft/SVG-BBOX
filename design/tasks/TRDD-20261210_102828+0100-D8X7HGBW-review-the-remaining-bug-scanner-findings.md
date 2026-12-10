@@ -4,7 +4,7 @@ title: Review the remaining bug scanner findings
 column: todo
 status: tasked
 created: 2026-12-10T10:28:28+0100
-updated: 2026-12-10T10:34:35+0100
+updated: 2026-12-10T11:25:45+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -31,3 +31,7 @@ After the pipeline repair. Re-run ubs read-only and compare with 3 critical, 155
 ## Approval log
 
 - 2026-12-10T10:28:28+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Findings
+
+- 2026-12-10 ubs on the whole project while workers were editing: 340 files, 1 critical (scripts/release.sh:3521 eval), 1611 warnings, 5855 info. Earlier baseline: 3 critical, 1558 warnings, 5732 info. Report reports_dev/ubs/full.txt

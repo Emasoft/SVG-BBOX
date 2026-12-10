@@ -4,7 +4,7 @@ title: SVG-BBOX v1.4.0 release readiness
 column: dev
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-10T10:50:19+0100
+updated: 2026-12-10T11:42:51+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -29,6 +29,7 @@ eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQU
 - Workers get card text, not the plan file.
 - Gotcha: on the development machine a global git core.hooksPath shadows .git/hooks, so the repo pre-commit and pre-push hooks never run. The full test suite must be run by hand before a push.
 - Gotcha: vitest globalSetup launches a browser for every run, so export SVG_BBOX_BROWSER_PATH and SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1 until autodetection lands.
+- 2026-12-10 Browser precedence changed after review (supersedes Reconciled decisions): SVG_BBOX_BROWSER_PATH, PUPPETEER_EXECUTABLE_PATH, SVG_BBOX_BROWSER, Puppeteer bundled, CHROME_PATH, CHROME_BIN, system, Playwright cache. Reviewer concern, unverified: CI runners may set CHROME_BIN.
 
 ## Goal and the user words
 
