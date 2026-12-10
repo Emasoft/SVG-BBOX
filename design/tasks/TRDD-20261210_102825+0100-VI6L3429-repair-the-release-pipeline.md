@@ -1,10 +1,10 @@
 ---
 trdd-id: VI6L3429
 title: Repair the release pipeline
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:28:25+0100
-updated: 2026-12-10T10:40:02+0100
+updated: 2026-12-10T19:12:54+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra

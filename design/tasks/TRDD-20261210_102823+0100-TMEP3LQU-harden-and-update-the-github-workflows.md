@@ -1,10 +1,10 @@
 ---
 trdd-id: TMEP3LQU
 title: Harden and update the GitHub workflows
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:28:23+0100
-updated: 2026-12-10T10:45:22+0100
+updated: 2026-12-10T19:12:55+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra

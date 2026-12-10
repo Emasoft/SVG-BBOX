@@ -1,10 +1,10 @@
 ---
 trdd-id: UD8U4WOC
 title: Selectable browser backends and flags
-column: blocked
+column: dev
 status: tasked
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-10T17:11:08+0100
+updated: 2026-12-10T19:13:07+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -19,8 +19,8 @@ parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
 implementation-commits: [df93d68]
-blocked-by: [NMBE4SZ7]
-pre-block-column: dev
+blocked-by: []
+pre-block-column: 
 ---
 
 # Selectable browser backends and flags
@@ -36,7 +36,7 @@ Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-util
 
 - [x] sbb-getbbox and sbb-svg2png give results within 4 px on puppeteer, puppeteer-attach, cdp, cdp-attach and launcher with Brave
 - [x] Attach backends leave the pre-existing tab list unchanged and the browser running
-- [ ] No browser process or temp profile is left after any backend run
+- [x] No browser process or temp profile is left after any backend run
 - [x] Undetectable flow passes against a mock server (start, failure, stop only if started)
 - [x] Non-loopback cdp url is refused without --cdp-allow-remote
 
@@ -51,3 +51,4 @@ Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-util
 Committed in df93d68. Box 3 stays open: runs that hit the older hang (NMBE4SZ7) left orphaned Brave helpers. Box 1 passed, but the paired test needed retries under load for the same reason.
 Worker decisions: precedence is --backend, then SVG_BBOX_BACKEND, then SBB_BROWSER_WS, then puppeteer. Flags become env vars so child CLIs inherit them. --browser clears the browser path variables. sbb-test does not fall back when an explicit non-default backend fails. Limits: Undetectable is mock-only and an already running profile is an error; auto is unit-tested with a fake probe only; a signal or process.exit without safeShutdown can leave our context on an attached browser or an Undetectable profile running.
 Open behaviour questions to settle before release: (1) --cdp-url is silently ignored with a launching backend. (2) SVG_BBOX_CDP_ALLOW_REMOTE=1 in the environment permits a remote host without the --cdp-allow-remote flag.
+- 2026-12-10 Box 3: browser-backends 10/10 after c7f275e, then no Brave process and no new sbb-* or puppeteer profile dir (/tmp/svgbbox-verify/launch-sites.log). Stays open for the two behaviour questions to the user (remote opt-in via env var; --cdp-url with a launching backend).
