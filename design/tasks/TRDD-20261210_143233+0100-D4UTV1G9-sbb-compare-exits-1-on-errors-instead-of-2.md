@@ -4,7 +4,7 @@ title: sbb-compare exits 1 on errors instead of 2
 column: todo
 status: tasked
 created: 2026-12-10T14:32:33+0100
-updated: 2026-12-10T14:32:33+0100
+updated: 2026-12-10T14:32:49+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -16,6 +16,8 @@ approved: true
 approval-judge: main-agent@svg-bbox
 approval-datetime: 2026-12-10T14:32:33+0100
 parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
 ---
 
 # sbb-compare exits 1 on errors instead of 2
