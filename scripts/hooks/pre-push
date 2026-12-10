@@ -9,7 +9,7 @@
 # WHAT THIS DOES:
 # 1. Linting (ESLint + Prettier check)
 # 2. Type checking (TypeScript)
-# 3. Security audit (npm audit)
+# 3. Security audit (bun audit, blocks on high/critical or an unknown result)
 # 4. Build validation (ensures build succeeds)
 # 5. Full test suite (vitest run)
 #
@@ -142,27 +142,68 @@ fi
 # Step 3: Security audit (catches vulnerable dependencies)
 # ============================================================================
 
-log_phase "Running security audit"
+log_phase "Running security audit (bun audit)"
+AUDIT_JSON="$TEMP_DIR/audit.json"
 AUDIT_LOG="$TEMP_DIR/audit.log"
 
-# WHY npm audit: Checks for known vulnerabilities in dependencies
-# NOTE: audit can fail with non-zero exit for informational warnings,
-# so we parse the output to distinguish real vulnerabilities
-if npm audit --audit-level=high > "$AUDIT_LOG" 2>&1; then
-    print_status 0 "Security audit passed (no high/critical vulnerabilities)"
+# WHY bun audit: this is a bun project (bun.lock, no package-lock.json), so
+# "npm audit" failed with ENOLOCK and never checked the real dependency tree.
+# "bun audit --json" prints {} (exit 0) when clean, and
+# {"<package>":[{...,"severity":"high",...}]} (exit 1) when there are findings.
+# Threshold: high (critical or high blocks the push), as before.
+# WHY fail closed: output that is not that shape (network error, missing jq,
+# empty or garbage output) means the vulnerability status is UNKNOWN, and an
+# unknown status is never reported as a pass.
+AUDIT_RC=0
+bun audit --json > "$AUDIT_JSON" 2> "$AUDIT_LOG" || AUDIT_RC=$?
+
+AUDIT_COUNTS=""
+if command -v jq >/dev/null 2>&1; then
+    AUDIT_COUNTS=$(jq -r '
+        if type == "object"
+           and all(.[]; type == "array"
+                        and all(.[]; type == "object" and (.severity | type) == "string"
+                                 and (.severity | IN("info", "low", "moderate", "high", "critical"))))
+        then
+            [ .[][] | .severity ] as $s
+            | "\($s | map(select(. == "critical")) | length) \($s | map(select(. == "high")) | length) \($s | length)"
+        else
+            error("unexpected bun audit --json shape")
+        end' "$AUDIT_JSON" 2>/dev/null) || AUDIT_COUNTS=""
+fi
+# Accept exactly three integers separated by single spaces (empty input makes
+# jq print nothing; several JSON documents print several lines).
+case "$AUDIT_COUNTS" in
+    "" | *[!0-9\ ]* | *\ *\ *\ * | \ * | *\ ) AUDIT_COUNTS="" ;;
+    *\ *\ *) ;;
+    *) AUDIT_COUNTS="" ;;
+esac
+
+if [ -z "$AUDIT_COUNTS" ]; then
+    print_status 1 "Security audit result UNKNOWN (bun audit exit $AUDIT_RC, output not parsable)" || true
+    echo ""
+    echo "bun audit output:"
+    cat "$AUDIT_JSON" "$AUDIT_LOG"
+    echo ""
+    echo "Run 'bun audit' by hand and read its output."
+    FAILED=1
 else
-    # Check if it's a real vulnerability or just warnings
-    if grep -q "high\|critical" "$AUDIT_LOG" 2>/dev/null; then
-        print_status 1 "Security audit found vulnerabilities"
+    AUDIT_CRITICAL=${AUDIT_COUNTS%% *}
+    AUDIT_REST=${AUDIT_COUNTS#* }
+    AUDIT_HIGH=${AUDIT_REST%% *}
+    AUDIT_TOTAL=${AUDIT_REST#* }
+    if [ "$AUDIT_TOTAL" -eq 0 ] && [ "$AUDIT_RC" -ne 0 ]; then
+        print_status 1 "Security audit result UNKNOWN (bun audit exit $AUDIT_RC with no findings)" || true
         echo ""
-        echo "Audit output:"
         cat "$AUDIT_LOG"
+        FAILED=1
+    elif [ $((AUDIT_CRITICAL + AUDIT_HIGH)) -gt 0 ]; then
+        print_status 1 "Security audit found $AUDIT_CRITICAL critical, $AUDIT_HIGH high ($AUDIT_TOTAL advisory entries)" || true
         echo ""
-        echo "Run 'npm audit fix' to attempt automatic fixes."
+        echo "Run 'bun audit' for details, then update the affected packages."
         FAILED=1
     else
-        # Non-zero exit but no high/critical - likely just moderate/low warnings
-        print_status 0 "Security audit passed (moderate/low warnings only)"
+        print_status 0 "Security audit passed (no high/critical; $AUDIT_TOTAL lower-severity entries)"
     fi
 fi
 echo ""

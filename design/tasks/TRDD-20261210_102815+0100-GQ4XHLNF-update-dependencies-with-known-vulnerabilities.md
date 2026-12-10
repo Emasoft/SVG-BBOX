@@ -1,10 +1,10 @@
 ---
 trdd-id: GQ4XHLNF
 title: Update dependencies with known vulnerabilities
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:28:15+0100
-updated: 2026-12-10T13:11:43+0100
+updated: 2026-12-10T20:07:38+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: security

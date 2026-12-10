@@ -7,7 +7,7 @@ version:
   field: version
   tag_prefix: v
 tools:
-  package_manager: pnpm
+  package_manager: bun
   node_version: '24'
 git:
   main_branch: main
@@ -19,30 +19,27 @@ github:
 quality_checks:
   lint:
     enabled: true
-    command: pnpm run lint
-    auto_fix_command: pnpm run lint:fix
+    command: bun run lint
+    auto_fix_command: bun run lint:fix
   typecheck:
     enabled: true
-    command: pnpm run typecheck
+    command: bun run typecheck
   tests:
-    # Locally disabled for the v1.2.1 release: residual Chromium contention
-    # flake under selective-test ordering causes a non-deterministic 1-2
-    # test failures per local run, even after the tab-leak fix that brought
-    # the failure rate from ~5% to ~0.15%. CI on GitHub Actions runs the
-    # SAME test suite in a single-node container with no shared-Chromium
-    # contention, so it is the authoritative gate. Local skip just avoids
-    # double-running the same flaky tests on a worse environment.
-    # Re-enable once the residual race in the bbox sampler is fully fixed.
+    # Disabled in release.sh on purpose: the release must not run the suite a
+    # second (or third) time. CI on GitHub Actions runs the full suite and
+    # release.sh waits for that CI run to pass before it creates the release,
+    # so CI is the authoritative test gate; the pre-push hook also runs the
+    # full suite (vitest run) on every push, including the release push.
     enabled: false
     mode: selective
-    full_command: pnpm test
+    full_command: bun run test
     selective_command: node scripts/test-selective.cjs
   e2e:
     enabled: true
-    command: pnpm run test:e2e
+    command: bun run test:e2e
   build:
     enabled: true
-    command: pnpm run build
+    command: bun run build
     output_files: []
 ci:
   platforms: github
@@ -74,7 +71,14 @@ safety:
   require_ci_pass: true
   auto_rollback_on_failure: true
   confirm_before_push: false
+security:
+  # Dependency audit threshold for release.sh validate_deps_audit (bun audit).
+  # One of: low, moderate, high, critical. Advisories at or above this level
+  # raise the DEPS_VULNERABILITIES warning, which fails --validate-only and the
+  # release in strict mode (the default); lower ones are only logged.
+  audit_level: high
+# homebrew removed: there is no Formula/ or tap, and release.sh does not read
+# this list (print_homebrew_instructions reads homebrew.tap and Formula/ only).
 publishers:
   - npm
-  - homebrew
   - github

@@ -50,7 +50,8 @@
 # Prerequisites:
 #   - gh CLI installed and authenticated
 #   - npm installed
-#   - pnpm installed
+#   - bun installed (package manager: bun.lock, lint/typecheck/build scripts)
+#   - Node.js 24 or later (package.json engines)
 #   - jq installed
 #   - git-cliff installed (for release notes generation)
 #   - Clean working directory (no uncommitted changes)
@@ -475,13 +476,15 @@ get_config_array() {
 # Detect package manager from lock files
 # WHY: Supports multiple package managers with their respective lockfile formats
 detect_package_manager() {
-    if [ -f "pnpm-lock.yaml" ]; then
+    # WHY bun first: a stray or leftover pnpm-lock.yaml/yarn.lock next to a
+    # bun.lock must not switch a bun project to another package manager.
+    # Bun has two lockfile formats - bun.lock (text, newer) and bun.lockb (binary, older)
+    if [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then
+        echo "bun"
+    elif [ -f "pnpm-lock.yaml" ]; then
         echo "pnpm"
     elif [ -f "yarn.lock" ]; then
         echo "yarn"
-    # WHY: Bun has two lockfile formats - bun.lock (text, newer) and bun.lockb (binary, older)
-    elif [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then
-        echo "bun"
     elif [ -f "package-lock.json" ]; then
         echo "npm"
     else
@@ -3181,7 +3184,7 @@ load_config() {
     fi
 
     # Override defaults with config values
-    CFG_PACKAGE_MANAGER=$(get_config "tools.package_manager" "pnpm")
+    CFG_PACKAGE_MANAGER=$(get_config "tools.package_manager" "bun")
     CFG_MAIN_BRANCH=$(get_config "git.main_branch" "main")
     CFG_TAG_PREFIX=$(get_config "version.tag_prefix" "v")
     CFG_RELEASE_TARGET=$(get_config "github.release_target" "commit_sha")
@@ -3200,13 +3203,13 @@ load_config() {
     CFG_BUILD_ENABLED=$(get_config_bool "quality_checks.build.enabled" "true")
 
     # Commands
-    CFG_LINT_CMD=$(get_config "quality_checks.lint.command" "pnpm run lint")
-    CFG_LINT_FIX_CMD=$(get_config "quality_checks.lint.auto_fix_command" "pnpm run lint:fix")
-    CFG_TYPECHECK_CMD=$(get_config "quality_checks.typecheck.command" "pnpm run typecheck")
-    CFG_TEST_FULL_CMD=$(get_config "quality_checks.tests.full_command" "pnpm test")
+    CFG_LINT_CMD=$(get_config "quality_checks.lint.command" "bun run lint")
+    CFG_LINT_FIX_CMD=$(get_config "quality_checks.lint.auto_fix_command" "bun run lint:fix")
+    CFG_TYPECHECK_CMD=$(get_config "quality_checks.typecheck.command" "bun run typecheck")
+    CFG_TEST_FULL_CMD=$(get_config "quality_checks.tests.full_command" "bun run test")
     CFG_TEST_SELECTIVE_CMD=$(get_config "quality_checks.tests.selective_command" "node scripts/test-selective.cjs")
-    CFG_E2E_CMD=$(get_config "quality_checks.e2e.command" "pnpm run test:e2e")
-    CFG_BUILD_CMD=$(get_config "quality_checks.build.command" "pnpm run build")
+    CFG_E2E_CMD=$(get_config "quality_checks.e2e.command" "bun run test:e2e")
+    CFG_BUILD_CMD=$(get_config "quality_checks.build.command" "bun run build")
 
     # Safety
     CFG_REQUIRE_CLEAN=$(get_config_bool "safety.require_clean_worktree" "true")
@@ -3239,7 +3242,7 @@ load_config() {
 
 # Initialize config with defaults (used if no config file)
 init_config_defaults() {
-    CFG_PACKAGE_MANAGER="pnpm"
+    CFG_PACKAGE_MANAGER="bun"
     CFG_MAIN_BRANCH="main"
     CFG_TAG_PREFIX="v"
     CFG_RELEASE_TARGET="commit_sha"
@@ -3252,13 +3255,13 @@ init_config_defaults() {
     CFG_TESTS_MODE="selective"
     CFG_E2E_ENABLED="true"
     CFG_BUILD_ENABLED="true"
-    CFG_LINT_CMD="pnpm run lint"
-    CFG_LINT_FIX_CMD="pnpm run lint:fix"
-    CFG_TYPECHECK_CMD="pnpm run typecheck"
-    CFG_TEST_FULL_CMD="pnpm test"
+    CFG_LINT_CMD="bun run lint"
+    CFG_LINT_FIX_CMD="bun run lint:fix"
+    CFG_TYPECHECK_CMD="bun run typecheck"
+    CFG_TEST_FULL_CMD="bun run test"
     CFG_TEST_SELECTIVE_CMD="node scripts/test-selective.cjs"
-    CFG_E2E_CMD="pnpm run test:e2e"
-    CFG_BUILD_CMD="pnpm run build"
+    CFG_E2E_CMD="bun run test:e2e"
+    CFG_BUILD_CMD="bun run build"
     CFG_REQUIRE_CLEAN="true"
     CFG_REQUIRE_MAIN="true"
     CFG_REQUIRE_CI="true"
@@ -3318,6 +3321,32 @@ handle_exit() {
     fi
 }
 
+# Restore the files a version bump modifies (package.json, bun.lock) to HEAD.
+# WHY one command per file: the old rollback ran
+#   git checkout package.json pnpm-lock.yaml 2>/dev/null || true
+# and pnpm-lock.yaml is not tracked in this bun project, so git rejected the
+# whole pathspec list and restored nothing, silently (stderr discarded, || true).
+# Each file is restored only when it is tracked and differs from HEAD, so a file
+# the release did not change is never rewritten. Every caller runs after the
+# release itself bumped the version (VERSION_BUMPED / main after bump_version),
+# so the changes discarded here are the bump, not unrelated user edits.
+restore_release_package_files() {
+    local FILE
+    for FILE in package.json bun.lock; do
+        if ! git ls-files --error-unmatch "$FILE" >/dev/null 2>&1; then
+            log_verbose "restore: $FILE is not tracked - skipped"
+            continue
+        fi
+        if git diff --quiet HEAD -- "$FILE" 2>/dev/null; then
+            continue
+        fi
+        log_info "  → Restoring $FILE from HEAD"
+        if ! git checkout HEAD -- "$FILE" 2>/dev/null; then
+            log_warning "Could not restore $FILE - run: git checkout HEAD -- $FILE"
+        fi
+    done
+}
+
 # Cleanup function called on interrupt - removes partial state
 cleanup_on_interrupt() {
     log_info "Cleaning up partial release state..."
@@ -3338,11 +3367,7 @@ cleanup_on_interrupt() {
     # If version was bumped but not committed, restore package files
     # WHY: Prevents uncommitted version changes from polluting the working directory
     if [ "$VERSION_BUMPED" = true ] && [ "$COMMITS_PUSHED" = false ]; then
-        if git diff --name-only | grep -qE "package.json|pnpm-lock.yaml"; then
-            log_info "  → Restoring package.json and pnpm-lock.yaml"
-            log_verbose "Running: git checkout package.json pnpm-lock.yaml"
-            git checkout package.json pnpm-lock.yaml 2>/dev/null || true
-        fi
+        restore_release_package_files
     fi
 
     # If commits were pushed but release failed, warn about orphaned state
@@ -3512,13 +3537,17 @@ retry_with_backoff() {
     local BACKOFF=2
     local MAX_BACKOFF=16  # Cap at 16 seconds to prevent excessive waiting
 
-    # WHY use $* instead of $@: When assigning to a string variable, $* concatenates
-    # all arguments with the first character of IFS (space by default), while $@
-    # would create an array which can't be assigned to a string variable.
-    local CMD="$*"
+    # WHY "$@" and not eval: the command runs as an argument vector, exactly as
+    # passed (retry_with_backoff git push origin main). The old code joined the
+    # arguments into one string and ran it with eval, which re-parsed every
+    # argument as shell code (word splitting, globbing, $(...) expansion).
+    if [ "$#" -eq 0 ]; then
+        log_error "retry_with_backoff: no command given"
+        return 1
+    fi
 
     while [ "$RETRY_COUNT" -lt "$MAX_RETRIES" ]; do
-        if eval "$CMD"; then
+        if "$@"; then
             return 0
         fi
 
@@ -3534,7 +3563,7 @@ retry_with_backoff() {
         fi
     done
 
-    log_error "Command failed after $MAX_RETRIES attempts: $CMD"
+    log_error "Command failed after $MAX_RETRIES attempts: $*"
     return 1
 }
 
@@ -3561,12 +3590,14 @@ validate_prerequisites() {
         exit 1
     fi
 
-    if ! command_exists pnpm; then
+    # WHY bun, not pnpm: the project is managed with bun (bun.lock, CI uses
+    # setup-bun); pnpm was never used here and its absence blocked releases.
+    if ! command_exists bun; then
         error_with_guidance \
-            "pnpm is not installed" \
-            "This project uses pnpm for faster, disk-efficient dependency management" \
-            "Install pnpm globally via npm or Homebrew" \
-            "npm install -g pnpm  # or: brew install pnpm"
+            "bun is not installed" \
+            "This project uses bun for dependency management (bun.lock), lint/typecheck/build scripts and the post-publish check" \
+            "Install bun from https://bun.sh/" \
+            "brew install oven-sh/bun/bun  # or: curl -fsSL https://bun.sh/install | bash" # ubs:ignore -- printed install hint, never executed
         exit 1
     fi
 
@@ -3861,19 +3892,15 @@ check_node_version() {
     fi
 
     # CI uses Node 24 for npm trusted publishing (requires npm 11.5.1+)
-    # Local can use 18+ but should warn if different from CI
-    if [ "$NODE_MAJOR" -lt 18 ]; then
+    # WHY 24 is a hard minimum: package.json engines is ">=24.0.0", so an older
+    # local Node is not a supported environment for building or releasing.
+    if [ "$NODE_MAJOR" -lt 24 ]; then
         log_error "Node.js version $NODE_VERSION is too old"
-        log_error "Minimum required: Node.js 18"
+        log_error "Minimum required: Node.js 24 (package.json engines)"
         exit 1
     fi
 
-    if [ "$NODE_MAJOR" -lt 24 ]; then
-        log_warning "Local Node.js $NODE_VERSION differs from CI (Node 24)"
-        log_warning "Tests may behave differently"
-    else
-        log_success "Node.js version OK: $NODE_VERSION"
-    fi
+    log_success "Node.js version OK: $NODE_VERSION"
 }
 
 # PHASE 1.5: Validate version synchronization across files
@@ -3913,7 +3940,7 @@ validate_version_sync() {
                     "version.cjs ($VERSION_CJS_VERSION) does not match package.json ($PKG_VERSION)" \
                     "Published package will have inconsistent version info in CLI output" \
                     "Run the build command to sync versions, then commit the changes" \
-                    "pnpm run build && git add version.cjs && git commit -m 'build: sync version'"
+                    "bun run build && git add version.cjs && git commit -m 'build: sync version'"
                 HAS_ERRORS=true
             fi
         fi
@@ -3940,7 +3967,7 @@ validate_version_sync() {
                 "$PROJECT_MINIFIED_FILE preamble ($MINIFIED_VERSION) does not match package.json ($PKG_VERSION)" \
                 "CDN users will see wrong version in browser DevTools" \
                 "Rebuild the minified library and commit the changes" \
-                "pnpm run build && git add $PROJECT_MINIFIED_FILE && git commit -m 'build: regenerate minified library'"
+                "bun run build && git add $PROJECT_MINIFIED_FILE && git commit -m 'build: regenerate minified library'"
             HAS_ERRORS=true
         fi
     else
@@ -3948,7 +3975,7 @@ validate_version_sync() {
             "$PROJECT_MINIFIED_FILE not found" \
             "Browser library will not be available for CDN distribution" \
             "Run build to generate minified file" \
-            "pnpm run build"
+            "bun run build"
     fi
 
     # Return status based on errors found
@@ -4591,7 +4618,7 @@ validate_paths_exist() {
                 "lib/ directory exists but contains no .js or .cjs files" \
                 "Published package may be missing runtime code" \
                 "Run build to generate lib files" \
-                "pnpm run build"
+                "bun run build"
         fi
     fi
 
@@ -4630,7 +4657,7 @@ validate_build_outputs() {
                     "Source file is newer than minified output" \
                     "Published package may have outdated minified code" \
                     "Rebuild and commit the minified file" \
-                    "pnpm run build && git add $PROJECT_MINIFIED_FILE"
+                    "bun run build && git add $PROJECT_MINIFIED_FILE"
             fi
         fi
     else
@@ -4638,7 +4665,7 @@ validate_build_outputs() {
             "$PROJECT_MINIFIED_FILE not found" \
             "CDN distribution and browser users need the minified file" \
             "Run build to generate minified file" \
-            "pnpm run build"
+            "bun run build"
         HAS_ERRORS=true
     fi
 
@@ -4827,7 +4854,52 @@ validate_deps_lockfile() {
     return 0
 }
 
+# Parse "bun audit --json" output read from stdin.
+# Prints one line "critical<TAB>high<TAB>moderate<TAB>low<TAB>total" and returns 0,
+# or prints nothing and returns 1 when the input is not the shape bun emits:
+#   {"<package>": [{"id":..,"url":..,"title":..,"severity":"high",..}, ...], ...}
+# WHY a strict shape test: a loose ".[][] | .severity" count reads an npm-style
+# {"metadata":{...}}, an {"error":...} object or empty input as zero findings,
+# which is how the old validator reported "no vulnerabilities" on a failed audit.
+parse_bun_audit_json() {
+    local COUNTS
+    COUNTS=$(jq -r '
+        if type == "object"
+           and all(.[]; type == "array"
+                        and all(.[]; type == "object" and (.severity | type) == "string"
+                                 and (.severity | IN("info", "low", "moderate", "high", "critical"))))
+        then
+            [ .[][] | .severity ] as $s
+            | [ ($s | map(select(. == "critical")) | length),
+                ($s | map(select(. == "high")) | length),
+                ($s | map(select(. == "moderate")) | length),
+                ($s | map(select(. == "low")) | length),
+                ($s | length) ]
+            | @tsv
+        else
+            error("unexpected bun audit --json shape")
+        end' 2>/dev/null) || return 1
+    # Empty input makes jq print nothing and exit 0; several JSON documents
+    # print several lines. Accept exactly one line of five integers.
+    if ! [[ "$COUNTS" =~ ^[0-9]+$'\t'[0-9]+$'\t'[0-9]+$'\t'[0-9]+$'\t'[0-9]+$ ]]; then
+        return 1
+    fi
+    echo "$COUNTS"
+    return 0
+}
+
 # Validate dependencies have no known vulnerabilities
+# WHY bun audit: this is a bun project (bun.lock). The old code ran "npm audit"
+# (fails with ENOLOCK without package-lock.json) and read
+# .metadata.vulnerabilities, a key "bun audit --json" never emits, so every run
+# fell through to "No critical or high severity vulnerabilities".
+# "bun audit --json" prints {} and exits 0 when clean, and exits 1 with the
+# findings object when there are advisories.
+# Threshold: security.audit_level in config/release_conf.yml (low, moderate,
+# high or critical; default high). Findings at or above it become the
+# DEPS_VULNERABILITIES warning (fatal in strict mode); findings below it are
+# only logged. Output that cannot be parsed is NEVER reported as clean: it
+# becomes the DEPS_AUDIT_UNPARSABLE warning carrying the raw message.
 validate_deps_audit() {
     log_info "  → Running dependency audit..."
 
@@ -4837,42 +4909,100 @@ validate_deps_audit() {
         return 0
     fi
 
-    # Determine package manager and run audit
-    local AUDIT_OUTPUT=""
-    local CRITICAL=0
-    local HIGH=0
-
-    if [ -f "pnpm-lock.yaml" ]; then
-        AUDIT_OUTPUT=$(pnpm audit --json 2>/dev/null || true)
-        if [ -n "$AUDIT_OUTPUT" ]; then
-            CRITICAL=$(echo "$AUDIT_OUTPUT" | jq '.metadata.vulnerabilities.critical // 0' 2>/dev/null || echo "0")
-            HIGH=$(echo "$AUDIT_OUTPUT" | jq '.metadata.vulnerabilities.high // 0' 2>/dev/null || echo "0")
-        fi
-    elif [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then
-        # WHY: Bun uses pnpm audit internally - fall back to npm audit for compatibility
-        # Note: As of bun 1.3, `bun audit` is not yet available
-        AUDIT_OUTPUT=$(npm audit --json 2>/dev/null || true)
-        if [ -n "$AUDIT_OUTPUT" ]; then
-            CRITICAL=$(echo "$AUDIT_OUTPUT" | jq '.metadata.vulnerabilities.critical // 0' 2>/dev/null || echo "0")
-            HIGH=$(echo "$AUDIT_OUTPUT" | jq '.metadata.vulnerabilities.high // 0' 2>/dev/null || echo "0")
-        fi
-    elif [ -f "package-lock.json" ]; then
-        AUDIT_OUTPUT=$(npm audit --json 2>/dev/null || true)
-        if [ -n "$AUDIT_OUTPUT" ]; then
-            CRITICAL=$(echo "$AUDIT_OUTPUT" | jq '.metadata.vulnerabilities.critical // 0' 2>/dev/null || echo "0")
-            HIGH=$(echo "$AUDIT_OUTPUT" | jq '.metadata.vulnerabilities.high // 0' 2>/dev/null || echo "0")
-        fi
+    if [ ! -f "bun.lock" ] && [ ! -f "bun.lockb" ]; then
+        report_validation_warning "DEPS_AUDIT_NOT_RUN" \
+            "No bun lockfile found - dependency audit not run" \
+            "Vulnerable dependencies cannot be detected without a lockfile" \
+            "Generate the lockfile and commit it" \
+            "bun install && git add bun.lock"
+        return 0
+    fi
+    if ! command -v bun >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+        report_validation_warning "DEPS_AUDIT_NOT_RUN" \
+            "bun or jq not found - dependency audit not run" \
+            "Vulnerable dependencies cannot be detected" \
+            "Install bun and jq" \
+            "brew install oven-sh/bun/bun jq"
+        return 0
     fi
 
-    # Report warnings (not errors) for vulnerabilities - user can decide
-    if [ "$CRITICAL" -gt 0 ] || [ "$HIGH" -gt 0 ]; then
+    # Threshold from config, validated
+    local AUDIT_LEVEL THRESHOLD_RANK
+    AUDIT_LEVEL=$(get_config "security.audit_level" "high")
+    case "$AUDIT_LEVEL" in
+        low) THRESHOLD_RANK=1 ;;
+        moderate) THRESHOLD_RANK=2 ;;
+        high) THRESHOLD_RANK=3 ;;
+        critical) THRESHOLD_RANK=4 ;;
+        *)
+            report_validation_warning "DEPS_AUDIT_LEVEL_INVALID" \
+                "security.audit_level '$AUDIT_LEVEL' is not one of low, moderate, high, critical" \
+                "The audit threshold falls back to 'high'" \
+                "Fix security.audit_level in config/release_conf.yml"
+            AUDIT_LEVEL="high"
+            THRESHOLD_RANK=3
+            ;;
+    esac
+
+    # WHY stderr goes to a file: bun prints a colored "bun audit vX" banner on
+    # stderr; mixing it into stdout would make valid JSON unparsable.
+    local AUDIT_OUTPUT="" AUDIT_RC=0 AUDIT_ERR="" AUDIT_ERR_FILE
+    AUDIT_ERR_FILE=$(mktemp "${TMPDIR:-/tmp}/release-audit-err.XXXXXX" 2>/dev/null || echo "")
+    if [ -n "$AUDIT_ERR_FILE" ]; then
+        AUDIT_OUTPUT=$(bun audit --json 2>"$AUDIT_ERR_FILE") || AUDIT_RC=$?
+        AUDIT_ERR=$(cat "$AUDIT_ERR_FILE" 2>/dev/null || true)
+        rm -f "$AUDIT_ERR_FILE"
+    else
+        AUDIT_OUTPUT=$(bun audit --json 2>/dev/null) || AUDIT_RC=$?
+    fi
+
+    local COUNTS=""
+    if ! COUNTS=$(printf '%s' "$AUDIT_OUTPUT" | parse_bun_audit_json); then
+        local RAW
+        RAW=$(strip_ansi "$(printf '%s %s' "$AUDIT_OUTPUT" "$AUDIT_ERR" | tr '\n' ' ')")
+        report_validation_warning "DEPS_AUDIT_UNPARSABLE" \
+            "bun audit exited $AUDIT_RC with unparsable output: ${RAW:0:500}" \
+            "Vulnerability status is UNKNOWN - this is not a clean audit" \
+            "Run the audit by hand and read its output" \
+            "bun audit"
+        return 0
+    fi
+
+    local CRITICAL HIGH MODERATE LOW TOTAL
+    IFS=$'\t' read -r CRITICAL HIGH MODERATE LOW TOTAL <<< "$COUNTS"
+
+    if [ "$TOTAL" -eq 0 ]; then
+        if [ "$AUDIT_RC" -ne 0 ]; then
+            local RAW
+            RAW=$(strip_ansi "$(printf '%s' "$AUDIT_ERR" | tr '\n' ' ')")
+            report_validation_warning "DEPS_AUDIT_UNPARSABLE" \
+                "bun audit exited $AUDIT_RC but reported no findings: ${RAW:0:500}" \
+                "Vulnerability status is UNKNOWN - this is not a clean audit" \
+                "Run the audit by hand and read its output" \
+                "bun audit"
+            return 0
+        fi
+        log_success "  No known vulnerabilities (bun audit)"
+        return 0
+    fi
+
+    # Count findings at or above the threshold
+    local AT_OR_ABOVE=0
+    [ "$THRESHOLD_RANK" -le 4 ] && AT_OR_ABOVE=$((AT_OR_ABOVE + CRITICAL))
+    [ "$THRESHOLD_RANK" -le 3 ] && AT_OR_ABOVE=$((AT_OR_ABOVE + HIGH))
+    [ "$THRESHOLD_RANK" -le 2 ] && AT_OR_ABOVE=$((AT_OR_ABOVE + MODERATE))
+    [ "$THRESHOLD_RANK" -le 1 ] && AT_OR_ABOVE=$((AT_OR_ABOVE + LOW))
+
+    local SUMMARY="$CRITICAL critical, $HIGH high, $MODERATE moderate, $LOW low ($TOTAL advisory entries)"
+    if [ "$AT_OR_ABOVE" -gt 0 ]; then
         report_validation_warning "DEPS_VULNERABILITIES" \
-            "$CRITICAL critical, $HIGH high severity vulnerabilities found" \
+            "$SUMMARY; $AT_OR_ABOVE at or above the '$AUDIT_LEVEL' threshold" \
             "Security scanners may flag this release" \
             "Review and update affected packages" \
-            "pnpm audit --fix"
+            "bun audit && bun update <package>"
     else
-        log_success "  No critical or high severity vulnerabilities"
+        log_info "    $SUMMARY; none at or above the '$AUDIT_LEVEL' threshold"
+        log_success "  No vulnerabilities at or above '$AUDIT_LEVEL'"
     fi
 
     return 0
@@ -5323,11 +5453,13 @@ report_validation_toolchain() {
     fi
 
     # Dependency audit
-    if command -v pnpm >/dev/null 2>&1; then
-        local PNPM_VER
-        PNPM_VER=$(pnpm --version 2>/dev/null | head -1)
-        [ -z "$PNPM_VER" ] && PNPM_VER="installed"
-        printf "│  ${GREEN}✓${NC} %-10s %-45s │\n" "Deps:" "pnpm audit v${PNPM_VER}"
+    # WHY bun: validate_deps_audit runs "bun audit" (this is a bun project);
+    # the row used to advertise "pnpm audit", which was never run.
+    if command -v bun >/dev/null 2>&1; then
+        local BUN_VER
+        BUN_VER=$(bun --version 2>/dev/null | head -1)
+        [ -z "$BUN_VER" ] && BUN_VER="installed"
+        printf "│  ${GREEN}✓${NC} %-10s %-45s │\n" "Deps:" "bun audit v${BUN_VER}"
     elif command -v npm >/dev/null 2>&1; then
         local NPM_VER
         NPM_VER=$(npm --version 2>/dev/null | head -1)
@@ -5475,20 +5607,22 @@ run_quality_checks() {
     # ════════════════════════════════════════════════════════════════
     log_info "┌─ Phase 0: Environment Validation (Pre-CI)"
 
-    # Check Node.js version (CI uses Node 18 LTS minimum)
+    # Check Node.js version
+    # WHY 24: package.json engines is ">=24.0.0" and CI/publish use Node 24
+    # (npm trusted publishing needs npm 11.5.1+, bundled with Node 24).
     local NODE_MAJOR_VERSION
     NODE_MAJOR_VERSION=$(node --version 2>/dev/null | sed 's/v\([0-9]*\).*/\1/')
-    if [ -z "$NODE_MAJOR_VERSION" ] || [ "$NODE_MAJOR_VERSION" -lt 18 ]; then
+    if [ -z "$NODE_MAJOR_VERSION" ] || [ "$NODE_MAJOR_VERSION" -lt 24 ]; then
         error_with_guidance \
             "Node.js version too old (v$NODE_MAJOR_VERSION)" \
-            "CI uses Node.js 18 LTS as minimum. Your code may fail in CI with an older version." \
-            "Update to Node.js 18 or later" \
-            "brew install node@18  # or: nvm install 18"
+            "package.json engines requires Node.js >=24 and CI uses Node.js 24." \
+            "Update to Node.js 24 or later" \
+            "brew install node@24  # or: nvm install 24"
         exit 1
     fi
-    log_success "  Node.js v$(node --version | tr -d 'v') (>=18 required)"
+    log_success "  Node.js v$(node --version | tr -d 'v') (>=24 required)"
 
-    # Check that pnpm lockfile is in sync with package.json
+    # Check that the bun lockfile is in sync with package.json
     log_info "  → Verifying lockfile integrity..."
     if ! bun install --frozen-lockfile 2>&1 | tail -5; then
         error_with_guidance \
@@ -5523,7 +5657,7 @@ run_quality_checks() {
 
     # Get effective format command (task runner or fallback)
     local FORMAT_CMD
-    FORMAT_CMD=$(get_effective_command "format" "pnpm exec prettier --check .")
+    FORMAT_CMD=$(get_effective_command "format" "bunx prettier --check .")
     log_info "  → Checking code formatting..."
     log_info "  → Command: $FORMAT_CMD"
 
@@ -5532,7 +5666,7 @@ run_quality_checks() {
             "Formatting check failed" \
             "Code formatting must match project standards. CI runs the same check." \
             "Run the format command to auto-fix formatting issues" \
-            "pnpm run format  # then: git add -A && git commit --amend --no-edit"
+            "bun run format  # then: git add -A && git commit --amend --no-edit"
         exit 1
     fi
     log_success "  Formatting check passed"
@@ -5547,7 +5681,7 @@ run_quality_checks() {
 
     # Get effective lint command (task runner or fallback)
     local LINT_CMD
-    LINT_CMD=$(get_effective_command "lint" "${CFG_LINT_CMD:-pnpm exec eslint .}")
+    LINT_CMD=$(get_effective_command "lint" "${CFG_LINT_CMD:-bunx eslint .}")
     log_info "  → Running linter..."
     log_info "  → Command: $LINT_CMD"
 
@@ -5556,7 +5690,7 @@ run_quality_checks() {
             "Linting failed" \
             "ESLint found code quality issues that must be fixed. CI runs the same check." \
             "Run the lint fix command to auto-fix some issues, then fix remaining manually" \
-            "${CFG_LINT_FIX_CMD:-pnpm run lint:fix}  # auto-fix; then check /tmp/lint-output.log"
+            "${CFG_LINT_FIX_CMD:-bun run lint:fix}  # auto-fix; then check /tmp/lint-output.log"
         exit 1
     fi
     log_success "  Linting passed"
@@ -5571,7 +5705,7 @@ run_quality_checks() {
 
     # Get effective typecheck command (task runner or fallback)
     local TYPECHECK_CMD
-    TYPECHECK_CMD=$(get_effective_command "typecheck" "${CFG_TYPECHECK_CMD:-pnpm run typecheck}")
+    TYPECHECK_CMD=$(get_effective_command "typecheck" "${CFG_TYPECHECK_CMD:-bun run typecheck}")
     log_info "  → Running TypeScript type checker..."
     log_info "  → Command: $TYPECHECK_CMD"
 
@@ -5610,7 +5744,7 @@ run_quality_checks() {
         local SELECTIVE_CMD="${CFG_TEST_SELECTIVE_CMD:-node scripts/test-selective.cjs}"
         # Check for task runner test command, fallback to config command
         local FULL_CMD
-        FULL_CMD=$(get_effective_command "test" "${CFG_TEST_FULL_CMD:-pnpm test}")
+        FULL_CMD=$(get_effective_command "test" "${CFG_TEST_FULL_CMD:-bun run test}")
 
         if [ "$TEST_MODE" = "selective" ] && [ -n "$PREVIOUS_TAG" ]; then
             log_info "  → Running selective tests (changes since $PREVIOUS_TAG)..."
@@ -5670,7 +5804,7 @@ run_quality_checks() {
     else
         # Check for task runner e2e command, fallback to config command
         local E2E_CMD
-        E2E_CMD=$(get_effective_command "e2e" "${CFG_E2E_CMD:-pnpm run test:e2e}")
+        E2E_CMD=$(get_effective_command "e2e" "${CFG_E2E_CMD:-bun run test:e2e}")
         log_info "  → Running E2E tests..."
         log_info "  → Command: $E2E_CMD"
 
@@ -5696,7 +5830,7 @@ run_quality_checks() {
 
     # Get effective build command (task runner or fallback)
     local BUILD_CMD
-    BUILD_CMD=$(get_effective_command "build" "${CFG_BUILD_CMD:-pnpm run build}")
+    BUILD_CMD=$(get_effective_command "build" "${CFG_BUILD_CMD:-bun run build}")
     log_info "  → Building minified library..."
     log_info "  → Command: $BUILD_CMD"
 
@@ -5717,7 +5851,7 @@ run_quality_checks() {
             "Build did not produce $PROJECT_MINIFIED_FILE" \
             "The build script should create the minified library file" \
             "Check the build script (package.json 'build' script) to ensure it outputs the correct file" \
-            "pnpm run build --verbose"
+            "bun run build"
         exit 1
     fi
 
@@ -5742,7 +5876,7 @@ run_quality_checks() {
     log_success "╔═══════════════════════════════════════════════════════════════════╗"
     log_success "║  ALL LOCAL QUALITY CHECKS PASSED - READY FOR RELEASE              ║"
     log_success "╠═══════════════════════════════════════════════════════════════════╣"
-    log_success "║  ✓ Environment: Node.js $(node --version), pnpm $(pnpm --version 2>/dev/null | head -1)"
+    log_success "║  ✓ Environment: Node.js $(node --version), bun $(bun --version 2>/dev/null | head -1)"
     log_success "║  ✓ Configuration: JSON, YAML, package.json validated              ║"
     log_success "║  ✓ Formatting: Prettier check passed                              ║"
     log_success "║  ✓ Linting: ESLint passed                                         ║"
@@ -5875,10 +6009,11 @@ ${CHANGELOG_SECTION}
 
 ## ◆ Installation
 
-### npm / pnpm / yarn
+### npm / bun / pnpm / yarn
 
 \`\`\`bash
 npm install ${PACKAGE_NAME}@${VERSION}
+bun add ${PACKAGE_NAME}@${VERSION}
 pnpm add ${PACKAGE_NAME}@${VERSION}
 yarn add ${PACKAGE_NAME}@${VERSION}
 \`\`\`
@@ -5929,7 +6064,9 @@ update_changelog() {
     # bumps happened concurrently. Better to fail loudly than ship a tag
     # that doesn't match the published version.
     VERSION=$(get_current_version 2>/dev/null || echo "")
-    VERSION=$(echo "$VERSION" | strip_ansi)
+    # WHY an argument, not a pipe: strip_ansi reads only "$1" (never stdin), so
+    # "echo ... | strip_ansi" always produced an empty string here.
+    VERSION=$(strip_ansi "$VERSION")
     if ! validate_version "$VERSION"; then
         log_error "update_changelog: package.json version is invalid: '$VERSION'"
         log_error "  caller passed: '$CALLER_VERSION'"
@@ -5941,7 +6078,7 @@ update_changelog() {
     # passed a non-empty value). Catches stale-state bugs early.
     if [ -n "$CALLER_VERSION" ]; then
         local CALLER_STRIPPED
-        CALLER_STRIPPED=$(echo "$CALLER_VERSION" | strip_ansi)
+        CALLER_STRIPPED=$(strip_ansi "$CALLER_VERSION")
         if [ "$CALLER_STRIPPED" != "$VERSION" ] && validate_version "$CALLER_STRIPPED" 2>/dev/null; then
             log_warning "update_changelog: caller's VERSION ('$CALLER_STRIPPED') does not match package.json ('$VERSION')"
             log_warning "  Using package.json — caller value ignored. This usually means a stale variable."
@@ -6174,7 +6311,9 @@ push_commits_to_github() {
     log_info "Pushing commit: ${HEAD_SHA:0:7}"
 
     # Use retry logic for git push (network operation)
-    if ! retry_with_backoff "git push origin main"; then
+    # WHY unquoted: retry_with_backoff runs "$@" as an argument vector (no eval),
+    # so the command and each argument must be separate words.
+    if ! retry_with_backoff git push origin main; then
         log_error "Failed to push commits after retries"
 
         # ROLLBACK: Delete local tag since we couldn't push commits
@@ -6673,7 +6812,11 @@ verify_bun_installation() {
 
     # Install package from npm registry using bun
     log_info "  → Installing ${PACKAGE_NAME}@$VERSION with bun..."
-    if ! (cd "$BUN_TEMP_DIR" && bun add "${PACKAGE_NAME}@$VERSION" 2>&1 | tail -5); then
+    # WHY --minimum-release-age=0: a user or global bunfig age gate (for example
+    # minimumReleaseAge in ~/.bunfig.toml) makes bun refuse an exact version that
+    # was published minutes ago, so the just-published release would always fail
+    # this check. The flag disables the gate for this one throwaway install.
+    if ! (cd "$BUN_TEMP_DIR" && bun add --minimum-release-age=0 "${PACKAGE_NAME}@$VERSION" 2>&1 | tail -5); then
         log_warning "bun add failed - package may not be fully propagated yet"
         rm -rf "$BUN_TEMP_DIR"
         return 0  # Non-fatal
@@ -6765,6 +6908,7 @@ SVGEOF
     rm -rf "$BUN_TEMP_DIR"
 
     log_success "Post-publish installation verification passed (bun)"
+    log_info "  Users install with: bun add ${PACKAGE_NAME}@${VERSION}"
     return 0
 }
 
@@ -6876,6 +7020,7 @@ print_release_summary() {
     echo ""
     log_info "  npm Registry:"
     log_info "    npm install ${PACKAGE_NAME}@${VERSION}"
+    log_info "    bun add ${PACKAGE_NAME}@${VERSION}"
     log_info "    pnpm add ${PACKAGE_NAME}@${VERSION}"
     log_info "    yarn add ${PACKAGE_NAME}@${VERSION}"
     echo ""
@@ -6949,12 +7094,11 @@ rollback_release() {
         git reset --hard origin/main 2>/dev/null || true
     fi
 
-    # Restore package.json and pnpm-lock.yaml if modified but not committed
-    # WHY: Removes uncommitted version changes
-    if git diff --name-only 2>/dev/null | grep -qE "package.json|pnpm-lock.yaml"; then
-        log_info "  → Restoring package.json and pnpm-lock.yaml..."
-        git checkout package.json pnpm-lock.yaml 2>/dev/null || true
-    fi
+    # Restore package.json and bun.lock if modified but not committed
+    # WHY: Removes uncommitted version changes. The helper checks out each
+    # tracked file separately; the old single "git checkout package.json
+    # pnpm-lock.yaml" named an untracked pathspec and restored nothing.
+    restore_release_package_files
 
     log_warning "Rollback complete. Repository restored to clean state."
     exit 1
@@ -7329,7 +7473,7 @@ main() {
     if [ "$NEW_VERSION" != "$TARGET_VERSION" ]; then
         log_error "Version mismatch: expected $TARGET_VERSION but got $NEW_VERSION"
         log_error "This may indicate a version.cjs or build issue"
-        git checkout package.json pnpm-lock.yaml 2>/dev/null || true
+        restore_release_package_files
         exit 1
     fi
 
@@ -7348,7 +7492,7 @@ main() {
     if [ "$EXISTING_NPM_VERSION" = "$NEW_VERSION" ]; then
         log_warning "Version $NEW_VERSION is already published on npm"
         log_info "Skipping release (idempotent)"
-        git checkout package.json pnpm-lock.yaml 2>/dev/null || true
+        restore_release_package_files
         exit 0
     fi
     log_success "Confirmed: Version $NEW_VERSION not on npm"
@@ -7358,7 +7502,7 @@ main() {
     if ! check_tag_not_exists "$NEW_VERSION"; then
         log_error "Cannot proceed - tag already exists"
         log_info "Restoring package.json..."
-        git checkout package.json pnpm-lock.yaml 2>/dev/null || true
+        restore_release_package_files
         exit 1
     fi
     log_success "Confirmed: Git tag v$NEW_VERSION does not exist"
@@ -7383,7 +7527,7 @@ main() {
             log_error "shell pipes, etc.) pass --yes to skip the prompt:"
             log_error "    ./scripts/release.sh ${VERSION_ARG:-patch} --yes"
             log_info "Restoring package.json..."
-            git checkout package.json pnpm-lock.yaml 2>/dev/null || true
+            restore_release_package_files
             exit 1
         fi
         # `read` itself can still fail on weird stdin configurations
@@ -7396,7 +7540,7 @@ main() {
         # NOTE: Quote $REPLY for robustness (handles empty/unset REPLY from read failure)
         if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
             log_warning "Release cancelled"
-            git checkout package.json pnpm-lock.yaml 2>/dev/null || true
+            restore_release_package_files
             exit 0
         fi
     else
