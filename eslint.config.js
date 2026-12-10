@@ -15,10 +15,7 @@ export default [
       'playwright-report/**',
       'pnpm-lock.yaml',
       '**/*.min.js',
-      'docs_dev/**',
-      'scripts_dev/**',
-      'libs_dev/**',
-      'examples_dev/**',
+      '**/*_dev/**',
       'scripts/release/.venv/**',
       '**/.venv/**'
     ]
@@ -64,7 +61,7 @@ export default [
       // Best practices
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-console': 'off', // Allow console.log in Node.js scripts
-      'no-debugger': 'error',
+      'no-debugger': 'error', // ubs:ignore - ESLint rule name, not a debugger statement
       'no-alert': 'warn',
       'no-var': 'error',
       'prefer-const': 'error',
@@ -123,7 +120,7 @@ export default [
       // Best practices
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-console': 'off', // Allow console.log in Node.js scripts
-      'no-debugger': 'error',
+      'no-debugger': 'error', // ubs:ignore - ESLint rule name, not a debugger statement
       'no-var': 'error',
       'prefer-const': 'error',
       'prefer-arrow-callback': 'warn',

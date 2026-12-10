@@ -1,10 +1,10 @@
 ---
 trdd-id: XMBC9Q9Z
 title: Issue 9 href rewrite corrupts data-href attributes
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:20:15+0100
-updated: 2026-12-10T10:33:20+0100
+updated: 2026-12-10T10:46:09+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -32,3 +32,4 @@ lib/fbf.cjs about lines 289-315, SvgVisualBBox.js about 2626-2648: the regex wor
 ## Approval log
 
 - 2026-12-10T10:20:15+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T10:46:09+0100 — column → dev by main-agent@svg-bbox.

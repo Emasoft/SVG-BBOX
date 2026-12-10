@@ -1,10 +1,10 @@
 ---
 trdd-id: 63912HMN
 title: Detect every installed Chromium-family browser
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:17:38+0100
-updated: 2026-12-10T10:45:21+0100
+updated: 2026-12-10T10:50:13+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -48,8 +48,10 @@ Today findBrowser() only knows Chrome and Chromium, so a Brave-only machine woul
 ## Approval log
 
 - 2026-12-10T10:17:38+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T10:45:53+0100 — column → dev by main-agent@svg-bbox.
 
 ## Notes
 
 - Rejecting a relative explicit browser path is a behaviour change; list it in the changelog.
 - tests/unit/ensure-browser.test.js 'should be able to launch browser with detected path' downloads Chrome into the real ~/.cache/puppeteer even with SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1 set, and left a broken install. The tests must use a temp cache or a stub and never download.
+- Deviation from the approved plan: no memoization of the browser scan. It is a few dozen existsSync calls, and a cache would need resetting whenever tests change the environment.

@@ -1,10 +1,10 @@
 ---
 trdd-id: ZFQUXM8M
 title: Issue 7 setViewBoxOnObjects px margin yields Infinity
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:20:22+0100
-updated: 2026-12-10T10:33:25+0100
+updated: 2026-12-10T10:46:09+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -32,3 +32,4 @@ SvgVisualBBox.js about 2245-2270: a px margin divides by rect.width over viewBox
 ## Approval log
 
 - 2026-12-10T10:20:22+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T10:46:09+0100 — column → dev by main-agent@svg-bbox.
