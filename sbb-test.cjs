@@ -7,7 +7,7 @@
  *
  * What it does:
  *  - launches Chrome/Chromium via Puppeteer (headless).
- *  - falls back to system Chrome via chrome-launcher if bundled Chromium is missing.
+ *  - falls back to the other installed Chromium-family browsers (lib/ensure-browser.cjs).
  *  - creates an empty HTML page and injects ONLY the SVG.
  *  - loads SvgVisualBBox.js into the page.
  *  - runs all exported functions:
@@ -24,7 +24,7 @@
 
 const fs = require('fs');
 const path = require('path');
-// NOTE: puppeteer and chrome-launcher are loaded lazily inside launchBrowserWithFallback()
+// NOTE: puppeteer is loaded lazily inside launchBrowserWithFallback()
 // to allow --help and --version to work even when Chrome binaries are not installed
 const { getVersion } = require('./version.cjs');
 
@@ -52,6 +52,9 @@ const { extractFbfFrame } = require('./lib/fbf.cjs');
 const { BROWSER_TIMEOUT_MS, PROTOCOL_TIMEOUT_MS } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+// WHY the one finder: launch fallbacks walk the same browser list as every
+// other svg-bbox tool (TRDD-60I023AM).
+const { findBrowser, listBrowsers } = require('./lib/ensure-browser.cjs');
 
 // ========================= JSDoc Type Definitions =========================
 
@@ -82,74 +85,117 @@ const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
  */
 
 /**
- * Launch browser with fallback to system Chrome
+ * @typedef {{path: string, source?: string, id?: string, envVar?: string}} PickedBrowser
+ */
+
+/**
+ * The user's explicit browser choice behind a findBrowser() pick, or null.
+ * Sources per lib/ensure-browser.cjs: 'user-selected' = SVG_BBOX_BROWSER;
+ * 'user-specified' + envVar = an explicit path variable.
+ * @param {PickedBrowser} picked
+ * @returns {string|null} e.g. 'SVG_BBOX_BROWSER=brave' or 'SVG_BBOX_BROWSER_PATH=/x'
+ */
+function describeUserChoice(picked) {
+  if (picked.source === 'user-selected') {
+    return `SVG_BBOX_BROWSER=${picked.id}`;
+  }
+  if (
+    picked.source === 'user-specified' &&
+    (picked.envVar === 'SVG_BBOX_BROWSER_PATH' || picked.envVar === 'PUPPETEER_EXECUTABLE_PATH')
+  ) {
+    return `${picked.envVar}=${picked.path}`;
+  }
+  return null;
+}
+
+/**
+ * @typedef {Object} LaunchDeps
+ * @property {(options: object) => Promise<any>} [launchOrConnect] - First attempt (default: lib/puppeteer-utils.cjs)
+ * @property {() => (PickedBrowser|null)} [findBrowser] - The browser the first attempt used (default: lib/ensure-browser.cjs)
+ * @property {() => Array<{path: string, label: string}>} [listBrowsers] - Every installed browser (default: lib/ensure-browser.cjs)
+ * @property {(options: object) => Promise<any>} [launch] - Fallback launcher (default: puppeteer.launch)
+ */
+
+/**
+ * Launch browser with fallback to the other installed Chromium-family browsers
+ *
+ * WHY the fallback walks listBrowsers() (TRDD-60I023AM): it used
+ * chrome-launcher's getInstallations(), which finds Google Chrome only, so a
+ * machine with only Brave/Edge/... had no fallback. The first attempt
+ * (launchOrConnect) already uses findBrowser()'s pick; the fallback tries
+ * every other browser that finder lists, in its precedence order.
+ *
  * @param {string[]} errorLogMessages - Array to collect error messages
+ * @param {LaunchDeps} [deps] - Injectable launch and finder functions (tests)
  * @returns {Promise<import('puppeteer').Browser>}
  */
-async function launchBrowserWithFallback(errorLogMessages) {
-  // Lazy load chrome-launcher to allow --help/--version to work
-  // even when Chrome binaries are not installed (e.g., in CI package tests)
-  const chromeLauncher = require('chrome-launcher');
+async function launchBrowserWithFallback(errorLogMessages, deps = {}) {
+  const firstAttempt = deps.launchOrConnect || launchOrConnect;
+  const findFirst = deps.findBrowser || findBrowser;
+  const listAll = deps.listBrowsers || listBrowsers;
 
+  /** @type {string} */
+  let firstError;
   try {
     // WHY launchOrConnect: in test mode connects to shared $SBB_BROWSER_WS;
-    // in production launches fresh Chromium with --headless=new.
-    const browser = await launchOrConnect({
+    // in production launches the browser findBrowser() picks, --headless=new.
+    const browser = await firstAttempt({
       // @ts-ignore - 'new' is valid for newer puppeteer versions
       headless: 'new', // new headless mode in recent Chrome versions
       protocolTimeout: PROTOCOL_TIMEOUT_MS
     });
     return browser;
   } catch (err) {
+    firstError = /** @type {Error} */ (err).message;
     errorLogMessages.push(
-      '[launch] Failed to launch bundled Chromium with Puppeteer: ' +
-        /** @type {Error} */ (err).message
+      '[launch] Failed to launch the detected browser with Puppeteer: ' + firstError
     );
   }
 
-  // Fallback: use chrome-launcher to find a system Chrome/Chromium
-  // (Only reached in launch mode; connect mode succeeds or throws above.)
-  let chromePaths;
-  try {
-    chromePaths = chromeLauncher.Launcher.getInstallations();
-  } catch (err) {
-    errorLogMessages.push(
-      '[launch] chrome-launcher.getInstallations failed: ' + /** @type {Error} */ (err).message
-    );
-    throw new Error(
-      'Could not launch any browser (no bundled Chromium and chrome-launcher failed).'
-    );
+  // Fallback: every other browser the finder lists.
+  // WHY no try/catch: findFirst() throws on an invalid SVG_BBOX_BROWSER*
+  // choice (relative path, unknown id). That is the user's error to see; a
+  // fallback to some other browser would silently ignore their choice.
+  const first = findFirst();
+
+  // WHY no fallback for a browser the USER chose (SVG_BBOX_BROWSER_PATH,
+  // PUPPETEER_EXECUTABLE_PATH or SVG_BBOX_BROWSER): measuring with a different
+  // browser than the one asked for would silently change the results.
+  // CHROME_PATH/CHROME_BIN are often set by CI images, not by the user, so
+  // they keep the fallback like any auto-detected pick.
+  const choice = first ? describeUserChoice(first) : null;
+  if (choice) {
+    throw new Error(`The browser you chose (${choice}) failed to launch: ${firstError}`);
   }
 
-  if (!chromePaths || chromePaths.length === 0) {
-    throw new Error(
-      'No Chrome/Chromium installations found by chrome-launcher; cannot launch browser.'
-    );
+  const triedPath = first ? first.path : null;
+  const others = listAll().filter((b) => b.path !== triedPath);
+  if (others.length === 0) {
+    throw new Error('No other Chromium-family browser found; cannot launch browser.');
   }
 
-  const chosen = chromePaths[0];
-  errorLogMessages.push('[launch] Using system Chrome/Chromium at: ' + chosen);
-
-  try {
-    // System Chrome fallback — always launch (connect mode would have
-    // succeeded above if applicable).
-    const puppeteer = require('puppeteer');
-    const browser = await puppeteer.launch({
-      // @ts-ignore - 'new' is valid for newer puppeteer versions
-      headless: 'new',
-      executablePath: chosen,
-      // WHY protocolTimeout: see config/timeouts.cjs (PROTOCOL_TIMEOUT_MS).
-      // Default 30s for CDP RPC calls is too short under parallel test load.
-      protocolTimeout: PROTOCOL_TIMEOUT_MS
-    });
-    return browser;
-  } catch (err) {
-    errorLogMessages.push(
-      '[launch] Failed to launch Puppeteer with system Chrome: ' +
-        /** @type {Error} */ (err).message
-    );
-    throw new Error('Could not launch system Chrome/Chromium with Puppeteer.');
+  // Lazy load puppeteer so --help/--version work without browser binaries.
+  const launch =
+    deps.launch ||
+    ((/** @type {object} */ options) => require('puppeteer').launch(/** @type {any} */ (options)));
+  for (const candidate of others) {
+    errorLogMessages.push(`[launch] Trying ${candidate.label} at: ${candidate.path}`);
+    try {
+      return await launch({
+        // @ts-ignore - 'new' is valid for newer puppeteer versions
+        headless: 'new',
+        executablePath: candidate.path,
+        // WHY protocolTimeout: see config/timeouts.cjs (PROTOCOL_TIMEOUT_MS).
+        // Default 30s for CDP RPC calls is too short under parallel test load.
+        protocolTimeout: PROTOCOL_TIMEOUT_MS
+      });
+    } catch (err) {
+      errorLogMessages.push(
+        `[launch] Failed to launch ${candidate.label}: ` + /** @type {Error} */ (err).message
+      );
+    }
   }
+  throw new Error('Could not launch any detected Chromium-family browser with Puppeteer.');
 }
 
 /**
@@ -426,24 +472,31 @@ async function runTest() {
     throw new Error(`Failed to launch browser; see error log: ${safeErrPath}`);
   }
 
-  const page = await browser.newPage();
-
-  // SECURITY: Set page timeout
-  page.setDefaultTimeout(BROWSER_TIMEOUT_MS);
-  page.setDefaultNavigationTimeout(BROWSER_TIMEOUT_MS);
-
-  // Collect page console + errors into error log
-  page.on('console', (msg) => {
-    const type = msg.type();
-    const text = msg.text();
-    errorLogMessages.push(`[page console ${type}] ${text}`);
-  });
-
-  page.on('pageerror', (err) => {
-    errorLogMessages.push('[page error] ' + /** @type {Error} */ (err).stack);
-  });
+  // WHY page is created INSIDE the try (issue #5, TRDD-BLQLP3CL): newPage()
+  // used to run before the try, so when it rejected the finally below never
+  // ran and the launched browser was left running. safeShutdown() accepts a
+  // missing page, so a failure here still closes the browser.
+  /** @type {import('puppeteer').Page|null} */
+  let page = null;
 
   try {
+    page = await browser.newPage();
+
+    // SECURITY: Set page timeout
+    page.setDefaultTimeout(BROWSER_TIMEOUT_MS);
+    page.setDefaultNavigationTimeout(BROWSER_TIMEOUT_MS);
+
+    // Collect page console + errors into error log
+    page.on('console', (msg) => {
+      const type = msg.type();
+      const text = msg.text();
+      errorLogMessages.push(`[page console ${type}] ${text}`);
+    });
+
+    page.on('pageerror', (err) => {
+      errorLogMessages.push('[page error] ' + /** @type {Error} */ (err).stack);
+    });
+
     // 1. Load a minimal HTML shell
     await page.setContent(makeHtmlShell(), { waitUntil: 'load' });
 
@@ -713,7 +766,7 @@ async function runTest() {
     // shared Chromium (prevents tests from killing the shared instance).
     if (browser) {
       try {
-        await safeShutdown(browser, page);
+        await safeShutdown(browser, page || undefined);
       } catch {
         // WHY: safeShutdown can throw if browser crashed or connection was
         // lost. Force-killing ensures no zombie Chrome processes remain. We
@@ -736,4 +789,5 @@ if (require.main === module) {
 }
 
 // WHY bare runTest (not runCLI(runTest)): tests handle exit-code capture themselves.
-module.exports = { main: runTest };
+// WHY _internals: unit tests drive the launch fallback with stubbed browsers.
+module.exports = { main: runTest, _internals: { launchBrowserWithFallback } };

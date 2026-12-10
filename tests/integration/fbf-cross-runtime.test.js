@@ -26,6 +26,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const puppeteer = require('puppeteer');
+const { findBrowser } = require('../../lib/ensure-browser.cjs');
 
 const execFilePromise = promisify(execFile);
 
@@ -79,8 +80,13 @@ describe('FBF.SVG cross-runtime parity', () => {
     let browser = null;
 
     beforeAll(async () => {
+      // WHY executablePath from the one finder (TRDD-60I023AM): without it
+      // Puppeteer needs its own downloaded Chrome and fails on a machine that
+      // has only another Chromium-family browser (e.g. Brave).
+      const detected = findBrowser();
       browser = await puppeteer.launch({
         headless: true,
+        executablePath: detected ? detected.path : undefined,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
       });
     }, 30000);

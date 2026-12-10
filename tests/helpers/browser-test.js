@@ -6,6 +6,7 @@
  */
 
 import puppeteer from 'puppeteer';
+import { findBrowser } from '../../lib/ensure-browser.cjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -41,8 +42,13 @@ export async function getBrowser() {
     } else {
       // Fallback: launch fresh Chromium when running outside vitest's
       // globalSetup (e.g., one-off script invocations of test helpers).
+      // WHY findBrowser (TRDD-60I023AM): without executablePath Puppeteer
+      // needs its own downloaded Chrome; the one finder also accepts any
+      // installed Chromium-family browser (Brave, Edge, ...).
+      const detected = findBrowser();
       sharedBrowser = await puppeteer.launch({
         headless: /** @type {boolean} */ (true),
+        executablePath: detected ? detected.path : undefined,
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',

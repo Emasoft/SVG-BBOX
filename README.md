@@ -476,11 +476,12 @@ default, it automatically detects and uses an available browser.
 
 ### Environment Variables
 
-| Variable                         | Purpose                                  | Example             |
-| -------------------------------- | ---------------------------------------- | ------------------- |
-| `SVG_BBOX_SKIP_BROWSER_DOWNLOAD` | Disable automatic Chrome download        | `1` or `true`       |
-| `SVG_BBOX_BROWSER_PATH`          | Use a specific browser executable        | `/path/to/chrome`   |
-| `PUPPETEER_EXECUTABLE_PATH`      | Puppeteer's native browser path override | `/path/to/chromium` |
+| Variable                         | Purpose                                         | Example             |
+| -------------------------------- | ----------------------------------------------- | ------------------- |
+| `SVG_BBOX_SKIP_BROWSER_DOWNLOAD` | Disable automatic Chrome download               | `1` or `true`       |
+| `SVG_BBOX_BROWSER_PATH`          | Use a specific browser executable               | `/path/to/chrome`   |
+| `PUPPETEER_EXECUTABLE_PATH`      | Puppeteer's native browser path override        | `/path/to/chromium` |
+| `SVG_BBOX_NO_OPEN`               | Never open previews/reports in a browser window | `1`                 |
 
 ### Browser Detection Order
 

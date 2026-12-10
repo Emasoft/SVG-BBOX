@@ -3,7 +3,39 @@
  * Compatible with Playwright 1.x in ESM mode
  * @type {import('@playwright/test').PlaywrightTestConfig}
  */
+import { createRequire } from 'module';
 import { PLAYWRIGHT_TEST_TIMEOUT_MS, PLAYWRIGHT_ACTION_TIMEOUT_MS } from './config/timeouts.js';
+
+const require = createRequire(import.meta.url);
+const { findBrowser, listBrowsers } = require('./lib/ensure-browser.cjs');
+
+/**
+ * Browser settings for the chromium project, chosen by the one finder.
+ *
+ * WHY (TRDD-60I023AM): a hard-coded channel 'chrome' makes Playwright launch
+ * Google Chrome stable and fail when it is not installed, so a machine with
+ * only another Chromium-family browser (e.g. Brave) could not run the E2E
+ * suite. Order: an explicit SVG_BBOX_BROWSER(_PATH)/PUPPETEER_EXECUTABLE_PATH
+ * choice, then channel 'chrome' when Google Chrome is installed, then the
+ * browser findBrowser() picks, then Playwright's own Chromium.
+ *
+ * @param {object} [detectOptions] - Detection overrides for lib/ensure-browser.cjs (tests)
+ * @returns {{browserName: string, channel?: string, launchOptions?: {executablePath: string}}}
+ */
+export function chromiumProjectUse(detectOptions = {}) {
+  const browser = findBrowser(detectOptions);
+  if (!browser) {
+    return { browserName: 'chromium' };
+  }
+  const explicit = browser.source === 'user-specified' || browser.source === 'user-selected';
+  const chromeInstalled = listBrowsers(detectOptions).some(
+    (/** @type {{id: string, source: string}} */ b) => b.id === 'chrome' && b.source === 'system'
+  );
+  if (!explicit && chromeInstalled) {
+    return { browserName: 'chromium', channel: 'chrome' };
+  }
+  return { browserName: 'chromium', launchOptions: { executablePath: browser.path } };
+}
 
 export default {
   testDir: './tests/e2e',
@@ -45,10 +77,7 @@ export default {
   projects: [
     {
       name: 'chromium',
-      use: {
-        browserName: 'chromium',
-        channel: 'chrome'
-      }
+      use: chromiumProjectUse()
     }
   ]
 };

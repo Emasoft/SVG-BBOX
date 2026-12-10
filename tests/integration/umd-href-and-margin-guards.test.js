@@ -12,8 +12,9 @@
  * and leave the SVG untouched.
  *
  * WHY its own browser: the browser is launched here with executablePath taken
- * from $SVG_BBOX_BROWSER_PATH, so the test runs on a machine that has a
- * system Chromium-family browser but no Puppeteer-downloaded Chrome.
+ * from lib/ensure-browser.cjs findBrowser() (TRDD-60I023AM), so the test runs
+ * on a machine that has a system Chromium-family browser but no
+ * Puppeteer-downloaded Chrome, with no environment variable set.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -24,6 +25,7 @@ import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 
 const require = createRequire(import.meta.url);
+const { findBrowser } = require('../../lib/ensure-browser.cjs');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const UMD_SOURCE = path.join(REPO_ROOT, 'SvgVisualBBox.js');
@@ -34,9 +36,10 @@ const FBF_FIXTURE = path.join(REPO_ROOT, 'tests/fixtures/fbf-three-frames.fbf.sv
 let browser = null;
 
 beforeAll(async () => {
+  const detected = findBrowser();
   browser = await puppeteer.launch({
     headless: true,
-    executablePath: process.env.SVG_BBOX_BROWSER_PATH || undefined,
+    executablePath: detected ? detected.path : undefined,
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
 }, 60000);

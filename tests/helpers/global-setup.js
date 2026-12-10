@@ -20,8 +20,8 @@
  * - Env var inheritance works identically on all three OSes — child
  *   processes spawned via execFile/spawn automatically inherit
  *   $SBB_BROWSER_WS.
- * - Chromium binary location is resolved by puppeteer's findBrowser()
- *   (handles Chrome/Chromium/system Chrome on Mac/Linux/Windows).
+ * - The browser binary is resolved by lib/ensure-browser.cjs findBrowser()
+ *   (Puppeteer's Chrome or any installed Chromium-family browser).
  *
  * WHAT NOT TO DO:
  * - Don't bind to 0.0.0.0 (security: avoid exposing CDP to network)
@@ -84,14 +84,13 @@ let sharedBrowser = null;
 export default async function globalSetup() {
   const startTime = Date.now();
 
-  // Ensure puppeteer's bundled Chromium is downloaded (lazy-installs on first
-  // run; no-op on subsequent runs). Cross-platform — works identically on
-  // macOS, Linux, Windows.
+  // Download Puppeteer's Chrome only when no Chromium-family browser is
+  // installed (no-op otherwise, and with SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1).
   ensureBrowserSync();
 
-  // Detect the actual browser binary path. Returns null if puppeteer's
-  // bundled Chromium is available; otherwise returns system Chrome/Chromium
-  // (common on Linux distros that ship Chromium but not puppeteer's).
+  // Detect the browser through the one finder (lib/ensure-browser.cjs,
+  // TRDD-60I023AM): Puppeteer's bundled Chrome when downloaded, otherwise any
+  // installed Chromium-family browser (Chrome, Chromium, Brave, Edge, ...).
   const detectedBrowser = findBrowser();
 
   /** @type {import('puppeteer').LaunchOptions} */
@@ -120,6 +119,10 @@ export default async function globalSetup() {
   // Expose to all child processes. process.env mutations propagate to
   // execFile/spawn'd subprocesses on macOS, Linux, AND Windows.
   process.env.SBB_BROWSER_WS = wsEndpoint;
+  // WHY SVG_BBOX_NO_OPEN (TRDD-60I023AM): CLIs run by tests (e.g. sbb-compare
+  // without --headless) must never open a browser window on the desktop;
+  // browser-utils.cjs openInChrome() honors it. Inherited like SBB_BROWSER_WS.
+  process.env.SVG_BBOX_NO_OPEN = '1';
 
   const elapsed = Date.now() - startTime;
   console.log(
@@ -137,5 +140,6 @@ export default async function globalSetup() {
       sharedBrowser = null;
     }
     delete process.env.SBB_BROWSER_WS;
+    delete process.env.SVG_BBOX_NO_OPEN;
   };
 }

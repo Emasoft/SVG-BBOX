@@ -1,10 +1,10 @@
 /**
  * browser-utils.cjs
  *
- * Utilities for opening files in Chrome/Chromium browsers ONLY.
+ * Utilities for opening files in a Chromium-family browser ONLY.
  *
  * ═══════════════════════════════════════════════════════════════════════════════
- * WHY CHROME/CHROMIUM ONLY?
+ * WHY CHROMIUM-FAMILY ONLY?
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * Other browsers have poor SVG support and produce incorrect results.
@@ -12,81 +12,101 @@
  * This library uses headless Chrome via Puppeteer for SVG measurement.
  * Visual verification MUST use the same browser engine to match results.
  *
- * ONLY Chrome or Chromium are acceptable.
+ * WHY the browser comes from lib/ensure-browser.cjs findBrowser()
+ * (TRDD-60I023AM): the preview must open the same browser the measurement
+ * uses, and that finder knows every Chromium-family browser (Chrome,
+ * Chromium, Brave, Edge, Vivaldi, Opera, Arc) plus the SVG_BBOX_BROWSER*
+ * selection variables. The old private list knew only Chrome and Chromium,
+ * so a Mac with only Brave got "Chrome/Chromium not found".
  */
 
-const { execFile } = require('child_process');
-const { promisify } = require('util');
-
-const execFilePromise = promisify(execFile);
+const { spawn } = require('child_process');
+const { findBrowser } = require('./lib/ensure-browser.cjs');
 
 /**
- * Detect available Chrome/Chromium browsers on the system
- * @returns {Promise<{found: boolean, path: string|null, name: string|null}>}
+ * @typedef {{path: string, label: string}} DetectedBrowser
  */
-async function detectChrome() {
-  const platform = process.platform;
 
-  if (platform === 'darwin') {
-    // macOS: try common Chrome/Chromium locations
-    const candidates = [
-      { path: '/Applications/Google Chrome.app', name: 'Google Chrome' },
-      { path: '/Applications/Chromium.app', name: 'Chromium' },
-      { path: '/Applications/Google Chrome Canary.app', name: 'Google Chrome Canary' }
-    ];
+/**
+ * @typedef {Object} BrowserUtilsOptions
+ * @property {() => (DetectedBrowser|null)} [findBrowser] - Browser finder (default: lib/ensure-browser.cjs findBrowser)
+ * @property {(command: string, args: string[], options: import('child_process').SpawnOptions) => import('child_process').ChildProcess} [spawn] - Process spawner (tests)
+ * @property {string} [platform] - Platform (default: process.platform)
+ * @property {Record<string, string|undefined>} [env] - Environment (default: process.env)
+ */
 
-    for (const candidate of candidates) {
-      try {
-        // Check if application exists using ls
-        await execFilePromise('ls', [candidate.path]);
-        return { found: true, path: candidate.path, name: candidate.name };
-      } catch {
-        // App not found, try next
-      }
-    }
-  } else if (platform === 'win32') {
-    // Windows: try common Chrome install locations
-    const candidates = [
-      { cmd: 'chrome.exe', name: 'Google Chrome' },
-      { cmd: 'chromium.exe', name: 'Chromium' }
-    ];
-
-    for (const candidate of candidates) {
-      try {
-        await execFilePromise('where', [candidate.cmd]);
-        return { found: true, path: candidate.cmd, name: candidate.name };
-      } catch {
-        // Not found, try next
-      }
-    }
-  } else {
-    // Linux: try common Chrome/Chromium commands
-    const candidates = [
-      { cmd: 'google-chrome', name: 'Google Chrome' },
-      { cmd: 'google-chrome-stable', name: 'Google Chrome' },
-      { cmd: 'chromium', name: 'Chromium' },
-      { cmd: 'chromium-browser', name: 'Chromium' }
-    ];
-
-    for (const candidate of candidates) {
-      try {
-        await execFilePromise('which', [candidate.cmd]);
-        return { found: true, path: candidate.cmd, name: candidate.name };
-      } catch {
-        // Not found, try next
-      }
-    }
+/**
+ * Detect the Chromium-family browser svg-bbox uses
+ * @param {BrowserUtilsOptions} [options] - Injectable finder (tests)
+ * @returns {Promise<{found: boolean, path: string|null, name: string|null}>}
+ * @throws {Error} When the finder rejects an invalid SVG_BBOX_BROWSER* value
+ */
+async function detectChrome(options = {}) {
+  const find = options.findBrowser || findBrowser;
+  const browser = find();
+  if (!browser) {
+    return { found: false, path: null, name: null };
   }
-
-  return { found: false, path: null, name: null };
+  return { found: true, path: browser.path, name: browser.label };
 }
 
 /**
- * Open a file in Chrome/Chromium browser
+ * The .app bundle that contains a macOS executable path, or null.
+ * WHY: `open -a <bundle>` hands the file to an already-running instance and
+ * returns at once, which running the inner executable does not always do.
+ * @param {string} executablePath
+ * @returns {string|null}
+ */
+function macAppBundle(executablePath) {
+  const marker = '.app/';
+  const index = executablePath.indexOf(marker);
+  return index === -1 ? null : executablePath.slice(0, index + marker.length - 1);
+}
+
+/**
+ * Start a process; optionally wait for it to exit.
+ * WHY detached + unref: the old execFile() waited for the browser to exit, so
+ * on Linux and Windows the CLI hung until the user closed the browser.
+ * WHY waitForExit for macOS `open`: `open` exits at once, and a non-zero exit
+ * (e.g. the app cannot be launched) is its only failure signal.
+ * @param {NonNullable<BrowserUtilsOptions['spawn']>} spawnFn
+ * @param {string} command
+ * @param {string[]} args
+ * @param {boolean} waitForExit - Resolve on exit code 0 instead of on start
+ * @returns {Promise<void>}
+ */
+function startDetached(spawnFn, command, args, waitForExit) {
+  return new Promise((resolve, reject) => {
+    /** @type {import('child_process').ChildProcess} */
+    let child;
+    try {
+      child = spawnFn(command, args, { detached: true, stdio: 'ignore' });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    child.once('error', reject);
+    if (waitForExit) {
+      child.once('exit', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(`${command} exited with code ${code}`));
+      });
+      return;
+    }
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
+  });
+}
+
+/**
+ * Open a file in the detected Chromium-family browser
  * @param {string} filePath - Absolute path to file to open
+ * @param {BrowserUtilsOptions} [options] - Injectable finder, spawn, platform (tests)
  * @returns {Promise<{success: boolean, error: string|null}>}
  */
-async function openInChrome(filePath) {
+async function openInChrome(filePath, options = {}) {
   // VALIDATION: Check for null/undefined/empty filePath parameter
   // WHY: Prevents undefined behavior when spawning browser with invalid path
   if (!filePath || typeof filePath !== 'string') {
@@ -105,7 +125,25 @@ async function openInChrome(filePath) {
     };
   }
 
-  const detection = await detectChrome();
+  // WHY SVG_BBOX_NO_OPEN: tests/helpers/global-setup.js sets it so test runs
+  // never open browser windows on the desktop. Before TRDD-60I023AM preview
+  // opening failed silently on machines without Google Chrome, which hid the
+  // CLI calls in tests that do not pass --headless/--no-html.
+  const env = options.env || process.env;
+  if (env.SVG_BBOX_NO_OPEN === '1') {
+    return { success: false, error: 'Opening a browser is disabled (SVG_BBOX_NO_OPEN=1)' };
+  }
+
+  /** @type {{found: boolean, path: string|null, name: string|null}} */
+  let detection;
+  try {
+    detection = await detectChrome(options);
+  } catch (error) {
+    // WHY: findBrowser() throws on an invalid SVG_BBOX_BROWSER(_PATH); callers
+    // expect a result object, never an exception.
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    return { success: false, error: errorMessage };
+  }
 
   if (!detection.found) {
     const installMsg = getInstallInstructions();
@@ -115,29 +153,22 @@ async function openInChrome(filePath) {
     };
   }
 
-  const platform = process.platform;
-  let command, args;
+  const platform = options.platform || process.platform;
+  const spawnFn = options.spawn || spawn;
 
   // At this point detection.found is true, so path and name are guaranteed non-null
   const browserPath = /** @type {string} */ (detection.path);
   const browserName = /** @type {string} */ (detection.name);
 
-  try {
-    if (platform === 'darwin') {
-      command = 'open';
-      args = ['-a', browserName, filePath];
-    } else if (platform === 'win32') {
-      // Windows: Use 'start ""' to handle paths with spaces
-      // The empty quotes are the window title (required before the path)
-      command = 'cmd';
-      args = ['/c', 'start', '""', browserPath, filePath];
-    } else {
-      // Linux
-      command = browserPath;
-      args = [filePath];
-    }
+  const bundle = platform === 'darwin' ? macAppBundle(browserPath) : null;
+  // WHY no `cmd /c start` on Windows any more: the executable is now an
+  // absolute path, and spawning it directly keeps cmd.exe from parsing the
+  // file path (metacharacters such as & or ^).
+  const command = bundle ? 'open' : browserPath;
+  const args = bundle ? ['-a', bundle, filePath] : [filePath];
 
-    await execFilePromise(command, args);
+  try {
+    await startDetached(spawnFn, command, args, bundle !== null);
     return { success: true, error: null };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);

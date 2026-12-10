@@ -3030,7 +3030,12 @@ async function main() {
           console.log('Opening HTML report in browser...');
         }
         const { openInChrome } = require('./browser-utils.cjs');
-        await openInChrome(htmlPath);
+        const openResult = await openInChrome(htmlPath);
+        // WHY: a failed open (no browser, SVG_BBOX_NO_OPEN=1, macOS open
+        // exiting non-zero) used to be discarded silently (TRDD-60I023AM).
+        if (!openResult.success) {
+          console.error(`⚠️  ${openResult.error || 'Could not open the HTML report in a browser'}`);
+        }
       } else if (args.verbose) {
         console.log('Skipping browser open (--no-html or --headless mode)');
       }
