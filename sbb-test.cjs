@@ -51,7 +51,11 @@ const { extractFbfFrame } = require('./lib/fbf.cjs');
 // Centralized timeout configuration
 const { BROWSER_TIMEOUT_MS, PROTOCOL_TIMEOUT_MS } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
-const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+const {
+  launchOrConnect,
+  safeShutdown,
+  reapBrowserGroupOnExit
+} = require('./lib/puppeteer-utils.cjs');
 const { consumeBackendFlags, resolveBackend } = require('./lib/browser-backend.cjs');
 // WHY the one finder: launch fallbacks walk the same browser list as every
 // other svg-bbox tool (TRDD-60I023AM).
@@ -184,9 +188,16 @@ async function launchBrowserWithFallback(errorLogMessages, deps = {}) {
   }
 
   // Lazy load puppeteer so --help/--version work without browser binaries.
+  // WHY reapBrowserGroupOnExit: this direct launch bypasses launchSecureBrowser,
+  // which is where the reap lives; without it a lingering helper of this browser
+  // keeps node alive after the output is written (TRDD-NMBE4SZ7).
   const launch =
     deps.launch ||
-    ((/** @type {object} */ options) => require('puppeteer').launch(/** @type {any} */ (options)));
+    (async (/** @type {object} */ options) => {
+      const browser = await require('puppeteer').launch(/** @type {any} */ (options));
+      reapBrowserGroupOnExit(browser.process());
+      return browser;
+    });
   for (const candidate of others) {
     errorLogMessages.push(`[launch] Trying ${candidate.label} at: ${candidate.path}`);
     try {

@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { EventEmitter } from 'events';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
@@ -143,5 +144,37 @@ describe('sbb-test launchBrowserWithFallback', () => {
     });
     expect(browser).toEqual({ stubBrowser: B.path });
     expect(launched).toEqual([B.path]);
+  });
+
+  it('reaps the process group of a browser it launched itself (TRDD-NMBE4SZ7)', async () => {
+    // WHY: the default fallback launch bypasses launchSecureBrowser, so it must
+    // attach the same group reap itself. The fake child never emits 'exit', so
+    // nothing is signalled; the test only checks that the reap was attached.
+    const puppeteer = require('puppeteer');
+    const origLaunch = puppeteer.launch;
+    const child = Object.assign(new EventEmitter(), {
+      pid: 999999,
+      exitCode: null,
+      signalCode: null
+    });
+    const fakeBrowser = { process: () => child };
+    /** @type {string[]} */
+    const launched = [];
+    puppeteer.launch = async (/** @type {{executablePath: string}} */ opts) => {
+      launched.push(opts.executablePath);
+      return fakeBrowser;
+    };
+    try {
+      const browser = await _internals.launchBrowserWithFallback([], {
+        launchOrConnect: failingConnect,
+        findBrowser: () => A,
+        listBrowsers: () => [A, B]
+      });
+      expect(browser).toBe(fakeBrowser);
+      expect(launched).toEqual([B.path]);
+      expect(child.listenerCount('exit')).toBe(process.platform === 'win32' ? 0 : 1);
+    } finally {
+      puppeteer.launch = origLaunch;
+    }
   });
 });
