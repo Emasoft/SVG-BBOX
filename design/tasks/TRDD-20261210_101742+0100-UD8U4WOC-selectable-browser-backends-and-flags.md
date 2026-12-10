@@ -4,7 +4,7 @@ title: Selectable browser backends and flags
 column: blocked
 status: tasked
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-10T17:08:29+0100
+updated: 2026-12-10T17:11:08+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -49,3 +49,5 @@ Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-util
 ## Notes
 
 Committed in df93d68. Box 3 stays open: runs that hit the older hang (NMBE4SZ7) left orphaned Brave helpers. Box 1 passed, but the paired test needed retries under load for the same reason.
+Worker decisions: precedence is --backend, then SVG_BBOX_BACKEND, then SBB_BROWSER_WS, then puppeteer. Flags become env vars so child CLIs inherit them. --browser clears the browser path variables. sbb-test does not fall back when an explicit non-default backend fails. Limits: Undetectable is mock-only and an already running profile is an error; auto is unit-tested with a fake probe only; a signal or process.exit without safeShutdown can leave our context on an attached browser or an Undetectable profile running.
+Open behaviour questions to settle before release: (1) --cdp-url is silently ignored with a launching backend. (2) SVG_BBOX_CDP_ALLOW_REMOTE=1 in the environment permits a remote host without the --cdp-allow-remote flag.

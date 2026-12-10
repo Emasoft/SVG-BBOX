@@ -4,7 +4,7 @@ title: sbb-compare allow-paths flag rejects SVG files outside the working direct
 column: todo
 status: tasked
 created: 2026-12-10T17:06:16+0100
-updated: 2026-12-10T17:06:52+0100
+updated: 2026-12-10T17:13:42+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -33,3 +33,7 @@ Pre-existing, hidden while errors exited 1. sbb-compare.cjs about line 703 calls
 ## Approval log
 
 - 2026-12-10T17:06:16+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+Verified: present in release 1.3.1 (f6fbc7e). readSVGFileSafe (lib/security-utils.cjs:364) validates without allowedDirs. Same call shape in sbb-compare (several sites), sbb-extract, sbb-fix-viewbox, sbb-getbbox and sbb-test, so check each.
