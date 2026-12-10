@@ -17,21 +17,40 @@ env:
 
 jobs:
   publish:
-    name: Publish to npm
-    runs-on: ubuntu-latest
+    # Pinned: Playwright and the Chrome install are not proven on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15 # npm publish typically takes 2-5 min, 15 min is safe buffer
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # WHY: a pushed tag publishes whatever version package.json holds; a tag
+      # that differs from it ships under the wrong name or fails late at npm.
+      # Fail before any other work. Ref values come from the environment, not
+      # from expression interpolation into the script (TRDD-TMEP3LQU).
+      # A workflow_dispatch run on a branch has no tag, so it fails: publishing
+      # from a branch would ship unreleased code.
+      - name: Verify tag matches package.json version
+        run: |
+          VERSION=$(jq -r .version package.json)
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "::error::Ref $GITHUB_REF_NAME is a $GITHUB_REF_TYPE, not a tag; publish only from a release tag"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version v$VERSION"
+            exit 1
+          fi
+          echo "Tag $GITHUB_REF_NAME matches package.json version $VERSION"
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
       - name: Setup Node.js 24 (npm 11.6.2 with OIDC support)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
