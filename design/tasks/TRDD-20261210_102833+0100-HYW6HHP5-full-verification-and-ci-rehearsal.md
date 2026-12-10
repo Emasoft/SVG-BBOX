@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-10T10:34:50+0100
+updated: 2026-12-10T17:37:37+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -32,3 +32,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 ## Approval log
 
 - 2026-12-10T10:28:33+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+Add an invalid (pipe-separated) batch file case to tests/integration/sbb-compare-exit-codes.test.js. Run by hand 2026-12-10, it exits 2; the test only asserts a missing batch file.
