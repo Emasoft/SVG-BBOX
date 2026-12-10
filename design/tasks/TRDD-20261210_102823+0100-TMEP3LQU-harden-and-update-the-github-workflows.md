@@ -1,10 +1,10 @@
 ---
 trdd-id: TMEP3LQU
 title: Harden and update the GitHub workflows
-column: dev
+column: testing
 status: tasked
 created: 2026-12-10T10:28:23+0100
-updated: 2026-12-10T19:12:55+0100
+updated: 2026-12-10T19:40:12+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -18,6 +18,7 @@ approval-datetime: 2026-12-10T10:28:23+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [c4e03d4]
 ---
 
 # Harden and update the GitHub workflows
@@ -35,3 +36,4 @@ Latest action versions looked up with gh api at execution time; third-party acti
 ## Findings
 
 - 2026-12-10 CI run 48512733308 on unchanged HEAD: Test and E2E ubuntu fail at browser install, 'Playwright does not support chromium on ubuntu26.04-x64'. Untested fix: set runs-on ubuntu-24.04 (for the E2E matrix change only runs-on so the required check name stays), or upgrade Playwright. Report: reports_dev/svg-bbox-plan/ci-baseline-diagnosis.md
+- 2026-12-10 Committed c4e03d4. Job names match the five required checks and both pinned SHAs resolve to their tags. Nothing has run on GitHub: the green rehearsal run is still missing.
