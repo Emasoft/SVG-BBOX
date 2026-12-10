@@ -19,6 +19,8 @@ const { printError, printBanner } = require('./lib/cli-utils.cjs');
 const helpFormatter = require('./lib/help-formatter.cjs');
 const readline = require('readline');
 const { spawn } = require('child_process');
+const http = require('http');
+const { findBrowser, listBrowsers, getBrowserVersion } = require('./lib/ensure-browser.cjs');
 
 // ANSI color codes for consistent styling
 const COLORS = {
@@ -196,6 +198,7 @@ function printHelp() {
         'svg-bbox                          # interactive tool picker',
         'svg-bbox --help                   # show this suite menu',
         'svg-bbox --version                # print version',
+        'svg-bbox browsers                 # list installed browsers and the one svg-bbox uses',
         'npx <sbb-tool> [args] [options]   # run a specific tool directly'
       ],
       examples: [
@@ -228,7 +231,7 @@ function printHelp() {
       environment: { inkscape: true },
       exitCodes: [
         [0, 'Success — help shown or interactive picker exited cleanly'],
-        [1, 'Unknown argument or invalid interactive selection']
+        [1, 'Unknown argument, invalid interactive selection, or invalid browser selection']
       ]
     })
   );
@@ -306,6 +309,127 @@ function promptToolSelection() {
   });
 }
 
+/** URL a Chromium started with --remote-debugging-port=9222 answers on. */
+const DEBUG_VERSION_URL = 'http://127.0.0.1:9222/json/version';
+
+/**
+/**
+ * Ask a debuggable browser on 127.0.0.1:9222 who it is.
+ * WHY a hard wall-clock timer on top of the socket timeout: nothing listening
+ * is the normal case, and a server that sends headers then stalls would
+ * otherwise leave the promise pending (an error after the response started
+ * goes to res, not req) and the command would exit without its last line.
+ * Every exit path resolves; extra resolve() calls are no-ops.
+ * @param {string} url - /json/version URL
+ * @param {number} timeoutMs - Give up after this long
+ * @returns {Promise<{browser: string, webSocketDebuggerUrl: string}|null>}
+ */
+function probeDebuggableBrowser(url, timeoutMs) {
+  return new Promise((resolve) => {
+    /** @type {import('http').ClientRequest|null} */
+    let req = null;
+    const timer = setTimeout(() => {
+      resolve(null);
+      if (req) req.destroy();
+    }, timeoutMs);
+    /** @param {{browser: string, webSocketDebuggerUrl: string}|null} value */
+    const finish = (value) => {
+      clearTimeout(timer);
+      resolve(value);
+    };
+    let responded = false;
+    req = http.get(url, { timeout: timeoutMs }, (res) => {
+      responded = true;
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('error', () => finish(null));
+      res.on('aborted', () => finish(null));
+      // 'close' follows 'end' on success, so this only matters on a cut stream.
+      res.on('close', () => finish(null));
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          finish(null);
+          return;
+        }
+        try {
+          const json = JSON.parse(body);
+          finish({
+            browser: String(json.Browser || 'unknown'),
+            webSocketDebuggerUrl: String(json.webSocketDebuggerUrl || '')
+          });
+        } catch {
+          finish(null);
+        }
+      });
+    });
+    req.on('timeout', () => req?.destroy());
+    req.on('error', () => finish(null));
+    // Before a response, a closed request means no answer; after one, the
+    // response's own end/error/close events decide.
+    req.on('close', () => {
+      if (!responded) finish(null);
+    });
+  });
+}
+
+/**
+ * 'svg-bbox browsers': list every installed Chromium-family browser with its
+ * id, label, version, path and source, mark the one svg-bbox would use, and
+ * report whether a debuggable browser answers on 127.0.0.1:9222.
+ * WHY findBrowser errors are caught: a bad SVG_BBOX_BROWSER must still let the
+ * user see what is installed, since that list is what they need to fix it.
+ * @returns {Promise<number>} Exit code (1 when the browser selection is invalid)
+ */
+async function runBrowsersCommand() {
+  /** @type {import('./lib/ensure-browser.cjs').BrowserInfo|null} */
+  let selected = null;
+  /** @type {string|null} */
+  let selectionError = null;
+  try {
+    selected = findBrowser();
+  } catch (err) {
+    selectionError = err instanceof Error ? err.message : String(err);
+  }
+
+  const browsers = listBrowsers();
+  console.log(`${c.bold}Installed browsers${c.reset} (${c.green}*${c.reset} = used by svg-bbox)`);
+  if (browsers.length === 0) {
+    console.log('  none found');
+  }
+  for (const b of browsers) {
+    const used = selected !== null && selected.path === b.path;
+    const marker = used ? `${c.green}*${c.reset}` : ' ';
+    console.log(`${marker} ${c.cyan}${c.bold}${b.id}${c.reset}  ${b.label}`);
+    console.log(`    version: ${getBrowserVersion(b.path) || 'unknown'}`);
+    console.log(`    path:    ${b.path}`);
+    console.log(`    source:  ${b.source}${b.envVar ? ` (${b.envVar})` : ''}`);
+  }
+  console.log();
+
+  if (selectionError !== null) {
+    printError(selectionError);
+  } else if (selected !== null) {
+    console.log(`Would use: ${selected.id} (${selected.label}) ${selected.path}`);
+  } else {
+    console.log(
+      'Would use: none. svg-bbox would download Chrome on first use ' +
+        '(unless SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1).'
+    );
+  }
+
+  const debug = await probeDebuggableBrowser(DEBUG_VERSION_URL, 1500);
+  console.log(
+    debug
+      ? `Debuggable browser on 127.0.0.1:9222: ${debug.browser} (${debug.webSocketDebuggerUrl})`
+      : 'Debuggable browser on 127.0.0.1:9222: none answering'
+  );
+
+  return selectionError !== null ? 1 : 0;
+}
+
 /**
  * Main entry point for the svg-bbox CLI wrapper.
  * Handles --version, --help flags and starts interactive tool selection.
@@ -332,6 +456,18 @@ function main() {
     process.exit(0);
   }
 
+  // 'svg-bbox browsers': report detected browsers (async: probes port 9222)
+  if (args[0] === 'browsers') {
+    runBrowsersCommand().then(
+      (code) => process.exit(code),
+      (err) => {
+        printError(`browsers command failed: ${err instanceof Error ? err.message : String(err)}`);
+        process.exit(1);
+      }
+    );
+    return;
+  }
+
   // If user passes unknown arguments, show help with error
   printError(`Unknown argument: ${args[0]}`);
   console.log();
@@ -344,4 +480,11 @@ function main() {
   process.exit(1);
 }
 
-main();
+// WHY the require.main guard: tests import this file to exercise
+// probeDebuggableBrowser against a stub server; running main() on import
+// would parse the test runner's argv and call process.exit().
+if (require.main === module) {
+  main();
+}
+
+module.exports = { probeDebuggableBrowser, runBrowsersCommand };
