@@ -87,7 +87,7 @@ tests/.tmp-e2e-*/
 # Development folders (never delete content, but don't commit)
 *_dev/
 
-# Package manager locks (keep pnpm-lock.yaml but ignore others)
+# Package manager locks (bun.lock is the tracked lockfile; ignore others)
 package-lock.json
 yarn.lock
 
@@ -106,6 +106,16 @@ yarn.lock
 bbox_comparison_*/
 docs_dev/
 .claude/settings.local.json
+.claude/settings.local.json.*
+.claude/local/
+
+# Credentials and tokens (never commit)
+.env.*
+!.env.example
+.npmrc
+.pypirc
+*.p12
+*.pfx
 .claude/chat_history
 .claude/hook_debug.log
 
@@ -114,3 +124,8 @@ docs_dev/
 .rechecker/
 .tldr/
 .tldrignore
+# >>> ai-maestro-janitor: credential ignore rules (TRDD-V4DQJ1NV) >>>
+id_rsa*
+*.pem
+*.key
+# <<< ai-maestro-janitor: credential ignore rules (TRDD-V4DQJ1NV) <<<
