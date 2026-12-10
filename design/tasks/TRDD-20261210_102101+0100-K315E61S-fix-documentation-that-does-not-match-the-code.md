@@ -1,10 +1,10 @@
 ---
 trdd-id: K315E61S
 title: Fix documentation that does not match the code
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:21:01+0100
-updated: 2026-12-10T23:15:02+0100
+updated: 2026-12-11T00:04:44+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: docs

@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T00:00:42+0100
+updated: 2026-12-11T00:04:48+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -28,6 +28,8 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 
 - [ ] Full suite and CI green
 - [ ] Readiness report saved under reports/svg-bbox/
+- [ ] Installed .git/hooks/pre-push audit step replaced with the bun audit step from scripts/hooks/pre-push
+- [ ] release.sh restores package.json and bun.lock when it fails after the version bump, shown by a run in a throwaway clone
 
 ## Approval log
 

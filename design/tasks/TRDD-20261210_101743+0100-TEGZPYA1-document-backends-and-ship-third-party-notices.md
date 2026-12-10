@@ -1,10 +1,10 @@
 ---
 trdd-id: TEGZPYA1
 title: Document backends and ship third-party notices
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:17:43+0100
-updated: 2026-12-10T10:33:12+0100
+updated: 2026-12-11T00:04:42+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: docs
