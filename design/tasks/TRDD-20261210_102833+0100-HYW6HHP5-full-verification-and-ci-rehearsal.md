@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-10T18:16:07+0100
+updated: 2026-12-11T00:00:42+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -38,3 +38,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 Add an invalid (pipe-separated) batch file case to tests/integration/sbb-compare-exit-codes.test.js. Run by hand 2026-12-10, it exits 2; the test only asserts a missing batch file.
 Done in c8f1f61: the invalid batch file case is now in the exit code test (8 of 8 passed).
 Caveat: that case was written after the D4UTV1G9 fix, so it never failed against the old code (a worker measured exit 1 there before). Also: the missing input, unknown flag, bad --fbf-frame and missing batch rows assert only exit 2; give each an expected message.
+
+## Open items
+
+Installed .git/hooks/pre-push still runs npm audit; replace only that step with scripts/hooks/pre-push lines 145-209, keep --retry 2. release.sh bump, commit, tag, push and rollback paths were never run; cb51aa8 was only syntax-checked; a failing exit after the version bump restores nothing; get_config sed fallback unverified without yq. getPuppeteerBrowserPath has no regression test. bun run build and validate-build not run.

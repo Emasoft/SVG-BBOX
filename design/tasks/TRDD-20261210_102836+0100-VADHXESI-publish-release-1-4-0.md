@@ -4,7 +4,7 @@ title: Publish release 1.4.0
 column: todo
 status: tasked
 created: 2026-12-10T10:28:36+0100
-updated: 2026-12-10T17:11:12+0100
+updated: 2026-12-11T00:00:43+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -36,3 +36,7 @@ After verification. Show version, changes and results; ask the user once before 
 ## Notes
 
 The publish confirmation summary must name this behaviour change: sbb-compare now exits 2 on errors (was 1), commit 7603be5. The user has not answered the proposal for it.
+
+## Open items
+
+Changelog must also name: sbb-getbbox --filter rejects a regex starting with a dash.

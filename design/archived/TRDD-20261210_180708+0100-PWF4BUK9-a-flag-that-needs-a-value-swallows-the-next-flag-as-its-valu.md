@@ -1,10 +1,10 @@
 ---
 trdd-id: PWF4BUK9
 title: A flag that needs a value swallows the next flag as its value
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T18:07:08+0100
-updated: 2026-12-10T23:15:19+0100
+updated: 2026-12-11T00:00:41+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -26,13 +26,15 @@ createModeArgParser in lib/cli-utils.cjs (about line 930) only rejects a value f
 
 ## Acceptance
 
-- [ ] A value flag followed by another flag is rejected with Missing value for flag, asserted by a test that fails before the fix
-- [ ] Negative numbers and a lone dash are still accepted as values
+- [x] A value flag followed by another flag is rejected with Missing value for flag, asserted by a test that fails before the fix
+- [x] Negative numbers and a lone dash are still accepted as values
 
 ## Approval log
 
 - 2026-12-10T18:07:08+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T00:00:41+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
 
 ## Notes
 
 Reproduced 2026-12-10: sbb-compare rect.svg rect.svg --no-html --out-diff --headless exits 2 with 'Invalid file extension. Expected: .png'.
+Fixed in b951b88. Changelog: sbb-getbbox --filter now rejects a regex starting with a dash. A mode flag reports Missing value for mode flag.

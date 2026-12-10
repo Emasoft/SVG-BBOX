@@ -1,10 +1,10 @@
 ---
 trdd-id: BUF8WL6K
 title: sbb-compare allow-paths flag rejects SVG files outside the working directory
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T17:06:16+0100
-updated: 2026-12-10T23:15:19+0100
+updated: 2026-12-11T00:00:40+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -26,14 +26,16 @@ Pre-existing, hidden while errors exited 1. sbb-compare.cjs about line 703 calls
 
 ## Acceptance
 
-- [ ] An SVG in an allowed directory outside the working directory compares successfully
-- [ ] A file outside every allowed directory is still rejected
-- [ ] The two KNOWN BUG tests assert success again
+- [x] An SVG in an allowed directory outside the working directory compares successfully
+- [x] A file outside every allowed directory is still rejected
+- [x] The two KNOWN BUG tests assert success again
 
 ## Approval log
 
 - 2026-12-10T17:06:16+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T00:00:40+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
 
 ## Notes
 
 Verified: present in release 1.3.1 (f6fbc7e). readSVGFileSafe (lib/security-utils.cjs:364) validates without allowedDirs. Same call shape in sbb-compare (several sites), sbb-extract, sbb-fix-viewbox, sbb-getbbox and sbb-test, so check each.
+Fixed in 65a611d. security-flags and cli-arg-parser rerun by the main agent, exit 0. Only sbb-compare changed; the other four callers have no allow-paths flag.
