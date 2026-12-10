@@ -1,10 +1,10 @@
 ---
 trdd-id: VI6L3429
 title: Repair the release pipeline
-column: blocked
+column: testing
 status: tasked
 created: 2026-12-10T10:28:25+0100
-updated: 2026-12-10T20:48:53+0100
+updated: 2026-12-10T23:08:07+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -18,8 +18,8 @@ approval-datetime: 2026-12-10T10:28:25+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
-blocked-by: [GQ4XHLNF]
-pre-block-column: testing
+blocked-by: []
+pre-block-column: 
 ---
 
 # Repair the release pipeline
