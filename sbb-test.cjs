@@ -194,7 +194,8 @@ async function launchBrowserWithFallback(errorLogMessages, deps = {}) {
   const launch =
     deps.launch ||
     (async (/** @type {object} */ options) => {
-      const browser = await require('puppeteer').launch(/** @type {any} */ (options));
+      // WHY .default: see lib/puppeteer-utils.cjs (ESM namespace is read-only; tests patch the instance).
+      const browser = await require('puppeteer').default.launch(/** @type {any} */ (options));
       reapBrowserGroupOnExit(browser.process());
       return browser;
     });

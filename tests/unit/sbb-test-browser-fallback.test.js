@@ -150,7 +150,9 @@ describe('sbb-test launchBrowserWithFallback', () => {
     // WHY: the default fallback launch bypasses launchSecureBrowser, so it must
     // attach the same group reap itself. The fake child never emits 'exit', so
     // nothing is signalled; the test only checks that the reap was attached.
-    const puppeteer = require('puppeteer');
+    // WHY .default: puppeteer 25+ is ESM-only; its require() namespace is read-only,
+    // so the fake goes on the PuppeteerNode instance that sbb-test.cjs calls.
+    const puppeteer = require('puppeteer').default;
     const origLaunch = puppeteer.launch;
     const child = Object.assign(new EventEmitter(), {
       pid: 999999,

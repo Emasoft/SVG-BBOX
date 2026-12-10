@@ -56,7 +56,9 @@ const readline = require('readline');
 const fs = require('fs');
 const path = require('path');
 const [utilsPath, fakeMain, pidFile, mode] = process.argv.slice(2);
-const puppeteer = require(require.resolve('puppeteer', { paths: [path.dirname(utilsPath)] }));
+// .default: puppeteer 25+ is ESM-only; the require() namespace is read-only, so the
+// fake goes on the PuppeteerNode instance that lib/puppeteer-utils.cjs calls.
+const puppeteer = require(require.resolve('puppeteer', { paths: [path.dirname(utilsPath)] })).default;
 puppeteer.launch = async () => {
   const child = spawn(process.execPath, [fakeMain, pidFile], {
     detached: process.platform !== 'win32',
