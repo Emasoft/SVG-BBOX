@@ -475,7 +475,7 @@ function parseArgs(argv) {
       argLabel: '<list.txt>',
       formatBody:
         'Compare many image pairs in one run. <list.txt> is a UTF-8 text file with ' +
-        'one PAIR per line: the two paths separated by a single pipe character (|). ' +
+        'one PAIR per line: the two paths separated by a single tab character. ' +
         'Lines starting with # are comments. Empty lines are ignored. Both relative ' +
         'paths (resolved from CWD) and absolute paths are accepted.',
       examples: [
@@ -499,10 +499,20 @@ function parseArgs(argv) {
         }
       ]
     },
+    // WHY (issue #8): these are the codes the CLI really returns, measured by
+    // running it. Errors exit 1, not 2: runCLI() exits with getExitCode(),
+    // which overrides the COMPARISON_ERROR (2) that main() sets in its catch.
     exitCodes: [
-      [0, 'Success — images compared (the diff % is in the report)'],
-      [1, 'Invalid arguments / runtime error'],
-      [2, 'File not found / unreadable']
+      [
+        0,
+        'Images identical (0% difference). With --batch: the list was processed ' +
+          '(per-pair results, including failed pairs, are in the JSON).'
+      ],
+      [
+        1,
+        'Images differ (>0% difference), or an error occurred: invalid arguments, ' +
+          'file not found, invalid --batch file, comparison failure.'
+      ]
     ],
     notes:
       'Supported input combinations: SVG×SVG, SVG×PNG, PNG×SVG, PNG×PNG, FBF.SVG×anything ' +

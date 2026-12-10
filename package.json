@@ -18,6 +18,7 @@
     "./min": {
       "default": "./SvgVisualBBox.min.js"
     },
+    "./umd": "./SvgVisualBBox.js",
     "./fbf": {
       "require": "./lib/fbf.cjs",
       "import": "./lib/fbf.cjs",

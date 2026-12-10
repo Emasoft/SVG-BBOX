@@ -853,7 +853,7 @@ get**, and **how to use it** with a copy-pasteable one-liner.
 | 4   | **Bun** (CJS or ESM)                                                   | `import { extractFbfFrame } from 'svg-bbox';`<br>or `const { extractFbfFrame } = require('svg-bbox');`                                                                                                                                 | `SvgVisualBBox.js` (via `exports."."."bun"`)                                          | Full library — including DOM-bound bbox functions                     | ✅ verified end-to-end (real `node_modules` install)         | Bun's UMD interop loads the global side-effect cleanly                                                                                                                        |
 | 5   | **Node.js (CJS)** — FBF only                                           | `const { extractFbfFrame } = require('svg-bbox');`<br>`extractFbfFrame(svgString, 7)`                                                                                                                                                  | `SvgVisualBBox.cjs` (via `exports."."."require"`)                                     | FBF helpers (work) + DOM-bound fns stubbed                            | ✅ verified end-to-end (real `node_modules` install)         | Calling a DOM stub throws an actionable error pointing at scenario #7                                                                                                         |
 | 6   | **Node.js (ESM)** — FBF only                                           | `import { extractFbfFrame } from 'svg-bbox';`<br>**or**<br>`import x from 'svg-bbox';`<br>then `x.extractFbfFrame(svgString, 7)`                                                                                                       | `SvgVisualBBox.cjs` (via `exports."."."import"`)                                      | Same as #5 — both **named** and **default** imports work              | ✅ verified end-to-end (real `node_modules` install)         | Resolved through Node's CJS-from-ESM interop                                                                                                                                  |
-| 7   | **Node.js (CJS or ESM)** — bbox computation                            | Spin up Puppeteer, inject the UMD into the page, call from `page.evaluate()`. See [Pattern C](#pattern-c--bbox-computation-in-node-puppeteer-injection-pattern) below.                                                                 | `SvgVisualBBox.js` injected via `addScriptTag({ path: require.resolve('svg-bbox') })` | Full library running in headless Chrome                               | ✅ verified (every shipped CLI tool uses this exact pattern) | Required because `getBBox()`/`<canvas>`/font-loading only exist in a real browser                                                                                             |
+| 7   | **Node.js (CJS or ESM)** — bbox computation                            | Spin up Puppeteer, inject the UMD into the page, call from `page.evaluate()`. See [Pattern C](#pattern-c--bbox-computation-in-node-puppeteer-injection-pattern) below.                                                                 | `SvgVisualBBox.js` sent via `addScriptTag({ path: require.resolve('svg-bbox/umd') })` | Full library running in headless Chrome                               | ✅ verified (path resolved from an installed packed tarball) | Required because `getBBox()`/`<canvas>`/font-loading only exist in a real browser                                                                                             |
 | 8   | **Slimmer FBF-only entry** (any runtime, CJS or ESM)                   | `import { extractFbfFrame } from 'svg-bbox/fbf';`<br>or `require('svg-bbox/fbf')`                                                                                                                                                      | `lib/fbf.cjs`                                                                         | FBF helpers only                                                      | ✅ verified                                                  | Smallest dependency surface; safe in pure-Node services that never need bbox                                                                                                  |
 | 9   | **CLI tool — bbox**                                                    | `npx sbb-getbbox drawing.svg --json`                                                                                                                                                                                                   | `sbb-getbbox.cjs` (CJS bin)                                                           | Bbox JSON for one or many SVGs                                        | ✅ verified                                                  | Internally uses scenario #7                                                                                                                                                   |
 | 10  | **CLI tool — render**                                                  | `npx sbb-svg2png anim.fbf.svg out.png --fbf-frame 7`                                                                                                                                                                                   | `sbb-svg2png.cjs` (CJS bin)                                                           | PNG/JPEG file at correct visual bounds                                | ✅ verified                                                  | Supports list/range syntax for FBF batches                                                                                                                                    |
@@ -927,7 +927,7 @@ const puppeteer = require('puppeteer');
 const browser = await puppeteer.launch();
 const page = await browser.newPage();
 await page.setContent(`<html><body>${svgContent}</body></html>`);
-await page.addScriptTag({ path: require.resolve('svg-bbox') });
+await page.addScriptTag({ path: require.resolve('svg-bbox/umd') });
 const bbox = await page.evaluate(() =>
   SvgVisualBBox.getSvgElementVisualBBoxTwoPassAggressive('svg')
 );
@@ -1091,8 +1091,14 @@ for production-grade results.
 
 The bbox functions need real `getBBox()` / `<canvas>` / fonts — that only exists
 in a browser, so the supported pattern in Node is to inject the library into
-headless Chrome via Puppeteer. Every shipped CLI tool uses exactly this pattern;
-copy any of them as a worked example (e.g. `sbb-getbbox.cjs`).
+headless Chrome via Puppeteer. Resolve the browser bundle with
+`require.resolve('svg-bbox/umd')` (in ESM, get `require` from
+`createRequire(import.meta.url)` in `node:module`). In Node, plain
+`require.resolve('svg-bbox')` returns the shim `SvgVisualBBox.cjs`, which fails
+in a page with "require is not defined". The shipped CLI tools (e.g.
+`sbb-getbbox.cjs`) inject the same `SvgVisualBBox.js` with
+`path.join(__dirname, 'SvgVisualBBox.js')`, which only works from inside the
+package itself.
 
 ```javascript
 const puppeteer = require('puppeteer');
@@ -1100,7 +1106,7 @@ const puppeteer = require('puppeteer');
 const browser = await puppeteer.launch();
 const page = await browser.newPage();
 await page.setContent(`<html><body>${svgContent}</body></html>`);
-await page.addScriptTag({ path: require.resolve('svg-bbox') });
+await page.addScriptTag({ path: require.resolve('svg-bbox/umd') });
 
 const bbox = await page.evaluate(async () => {
   return await SvgVisualBBox.getSvgElementVisualBBoxTwoPassAggressive('svg');
@@ -1228,7 +1234,6 @@ result.remove();
 
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const path = require('path');
 
 async function getBBoxFromSVGFile(svgPath) {
   const browser = await puppeteer.launch();
@@ -1241,11 +1246,10 @@ async function getBBoxFromSVGFile(svgPath) {
     <html><body>${svgContent}</body></html>
   `);
 
-  // Inject SvgVisualBBox library
-  const libPath = path.join(
-    __dirname,
-    'node_modules/svg-bbox/SvgVisualBBox.js'
-  );
+  // Inject SvgVisualBBox library. 'svg-bbox/umd' resolves to the browser
+  // bundle SvgVisualBBox.js wherever the package is installed (in Node,
+  // 'svg-bbox' alone resolves to the shim, which cannot run in a page).
+  const libPath = require.resolve('svg-bbox/umd');
   await page.addScriptTag({ path: libPath });
 
   // Get bounding box
@@ -1271,7 +1275,10 @@ getBBoxFromSVGFile('input.svg').then((bbox) => {
 
 import puppeteer from 'puppeteer';
 import { readFileSync } from 'fs';
-import { join } from 'path';
+
+// Written for CommonJS output, where require is global. In an ES module
+// file, first add: const require = createRequire(import.meta.url) with
+// createRequire imported from 'module'.
 
 interface BBox {
   x: number;
@@ -1290,7 +1297,9 @@ async function getBBoxFromSVGFile(svgPath: string): Promise<BBox | null> {
     <html><body>${svgContent}</body></html>
   `);
 
-  const libPath = join(__dirname, 'node_modules/svg-bbox/SvgVisualBBox.js');
+  // 'svg-bbox/umd' resolves to the browser bundle SvgVisualBBox.js wherever
+  // the package is installed (in Node, 'svg-bbox' alone resolves to the shim).
+  const libPath = require.resolve('svg-bbox/umd');
   await page.addScriptTag({ path: libPath });
 
   const bbox = await page.evaluate(async (): Promise<BBox | null> => {
