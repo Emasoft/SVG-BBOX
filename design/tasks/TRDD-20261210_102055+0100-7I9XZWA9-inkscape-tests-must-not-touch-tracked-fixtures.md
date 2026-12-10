@@ -1,0 +1,37 @@
+---
+trdd-id: 7I9XZWA9
+title: Inkscape tests must not touch tracked fixtures
+column: todo
+status: tasked
+created: 2026-12-10T10:20:55+0100
+updated: 2026-12-10T10:40:04+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:20:55+0100
+parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
+---
+
+# Inkscape tests must not touch tracked fixtures
+
+tests/integration/sbb-inkscape-text2path.test.js about 239-251 writes into tests/fixtures and unlinks the tracked text-sample-paths.svg; use a temp dir. tests/integration/inkscape-path-flag.test.js about 30-33 still probes with inkscape --version and a 10 s timeout; use path-based detection, compare with the stash report.
+
+## Acceptance
+
+- [ ] A run of both files leaves git status unchanged and both pass
+
+## Approval log
+
+- 2026-12-10T10:20:55+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Findings
+
+- 2026-12-10 Stash 17 holds the detection fix for tests/integration/inkscape-path-flag.test.js about lines 30-41; see reports_dev/svg-bbox-plan/stash-reconciliation.md.

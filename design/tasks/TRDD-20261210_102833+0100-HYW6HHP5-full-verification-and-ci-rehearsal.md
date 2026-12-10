@@ -1,0 +1,34 @@
+---
+trdd-id: HYW6HHP5
+title: Full verification and CI rehearsal
+column: todo
+status: tasked
+created: 2026-12-10T10:28:33+0100
+updated: 2026-12-10T10:34:50+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: audit
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:28:33+0100
+parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
+---
+
+# Full verification and CI rehearsal
+
+After every other card. Full vitest with coverage compared with the baseline, e2e, backend matrix on Brave, leak check, bun audit, npm pack and install of the tarball in a temp dir, one run on Node 24, CI green on a rehearsal branch that is deleted afterwards.
+
+## Acceptance
+
+- [ ] Full suite and CI green
+- [ ] Readiness report saved under reports/svg-bbox/
+
+## Approval log
+
+- 2026-12-10T10:28:33+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.

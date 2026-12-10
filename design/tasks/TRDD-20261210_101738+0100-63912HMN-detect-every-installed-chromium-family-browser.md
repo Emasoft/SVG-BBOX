@@ -1,0 +1,50 @@
+---
+trdd-id: 63912HMN
+title: Detect every installed Chromium-family browser
+column: todo
+status: tasked
+created: 2026-12-10T10:17:38+0100
+updated: 2026-12-10T10:32:54+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:17:38+0100
+parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
+---
+
+# Detect every installed Chromium-family browser
+
+## Task
+
+Files: lib/ensure-browser.cjs, svg-bbox.cjs, lib/help-formatter.cjs, tests/unit/ensure-browser.test.js.
+Today findBrowser() only knows Chrome and Chromium, so a Brave-only machine would download Chrome.
+
+## Design
+
+- Candidate table with ids chrome, chrome-beta, chrome-dev, chrome-canary, chromium, brave, brave-beta, brave-nightly, edge, edge-beta, edge-dev, vivaldi, opera, arc; paths for macOS (/Applications and ~/Applications), Linux (PATH names and /opt paths) and Windows (LOCALAPPDATA, PROGRAMFILES, PROGRAMFILES(X86)). Only the macOS Brave path is verified; comment the others as unverified.
+- Precedence: SVG_BBOX_BROWSER_PATH, PUPPETEER_EXECUTABLE_PATH, CHROME_PATH, CHROME_BIN, then SVG_BBOX_BROWSER=<id> (unknown id or not installed is an error that lists the ids), then Puppeteer bundled browser, then system browsers in table order, then the Playwright chromium cache.
+- A relative explicit path is rejected with a clear error. An absolute path that does not exist warns and continues.
+- findBrowser() keeps returning {path, source} and adds id and label. New listBrowsers() returns every installed one; platform, home and env are injectable for tests. Keep the CHROME_PATHS and CHROMIUM_PATHS exports.
+- ensureBrowserSync() never downloads when any browser is found.
+- New command svg-bbox browsers: id, label, version (<path> --version, 5 s timeout), path, source, which one would be used, and whether a debuggable browser answers http://127.0.0.1:9222/json/version.
+- Add SVG_BBOX_BROWSER to COMMON_ENV_VARS.
+
+## Acceptance
+
+- [ ] tests/unit/ensure-browser.test.js passes, including new cases for precedence, unknown id and no-download
+- [ ] With no SVG_BBOX variable set, sbb-getbbox works and findBrowser reports id brave
+- [ ] svg-bbox browsers lists Brave with its version
+- [ ] ~/.cache/puppeteer holds no downloaded browser
+- [ ] bun run typecheck and bun run lint pass
+
+## Approval log
+
+- 2026-12-10T10:17:38+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.

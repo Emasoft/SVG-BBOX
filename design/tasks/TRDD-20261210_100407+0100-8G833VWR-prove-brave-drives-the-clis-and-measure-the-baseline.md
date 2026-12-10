@@ -1,10 +1,10 @@
 ---
 trdd-id: 8G833VWR
 title: Prove Brave drives the CLIs and measure the baseline
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:04:07+0100
-updated: 2026-12-10T10:04:30+0100
+updated: 2026-12-10T10:19:13+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: spike
@@ -28,12 +28,22 @@ Brave is the only Chromium-family browser on the development machine. Prove Pupp
 
 ## Acceptance
 
-- [ ] sbb-getbbox, sbb-svg2png and sbb-compare succeed with SVG_BBOX_BROWSER_PATH set to Brave, and the browser source is reported as the environment variable
-- [ ] ~/.cache/puppeteer still holds no downloaded browser
-- [ ] Raw CDP launch of Brave answers /json/version and leaves no process or temp profile
+- [x] sbb-getbbox, sbb-svg2png and sbb-compare succeed with SVG_BBOX_BROWSER_PATH set to Brave, and the browser source is reported as the environment variable
+- [x] ~/.cache/puppeteer still holds no downloaded browser
+- [x] Raw CDP launch of Brave answers /json/version and leaves no process or temp profile
 - [ ] CI result on unchanged HEAD is recorded
 - [ ] Baseline numbers are saved under reports_dev/svg-bbox-plan/baseline/
 
 ## Approval log
 
 - 2026-12-10T10:04:07+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T10:06:18+0100 — column → dev by main-agent@svg-bbox.
+
+## Findings
+
+- 2026-12-10 Puppeteer 24.35 drives Brave (Chrome/158.0.8127.108) with SVG_BBOX_BROWSER_PATH; findBrowser reports source user-specified. sbb-getbbox gives the exact 80x80 box. So the Puppeteer bump is NOT a prerequisite for autodetection.
+- 2026-12-10 First sbb-svg2png run took 151.6 s wall with 1.8 s user CPU; the rerun took 4.7 s. Host load average was 60 to 90. A bare Puppeteer launch/screenshot/close cycle took about 3 s. Cause of the one slow run not identified.
+- 2026-12-10 sbb-compare writes its HTML report into the current directory even when --out-diff points elsewhere.
+- 2026-12-10 Raw CDP on Brave: DevToolsActivePort (port, /devtools/browser/<uuid>) after 1.5 s; /json/version answers; Node 26 WebSocket connects without --remote-allow-origins; createBrowserContext, createTarget, attachToTarget flatten, Runtime.evaluate getBBox and Page.captureScreenshot work.
+- 2026-12-10 CI on HEAD f6fbc7e was green on 2026-04-30 (the red run was on 78cd6c2). Fresh baseline dispatched, run 48512733308.
+- 2026-12-10 Medians of 3 runs at load 45 to 58: sbb-getbbox 5.1 s, sbb-svg2png 4.9 s, sbb-compare 20.3 s (exit 1 means the images differ, as the code intends; the help text wrongly says 0 for success).

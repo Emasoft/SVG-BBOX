@@ -1,0 +1,34 @@
+---
+trdd-id: VADHXESI
+title: Publish release 1.4.0
+column: todo
+status: tasked
+created: 2026-12-10T10:28:36+0100
+updated: 2026-12-10T10:34:54+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: infra
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:28:36+0100
+parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
+---
+
+# Publish release 1.4.0
+
+After verification. Show version, changes and results; ask the user once before publishing; then ./scripts/release.sh minor --yes. Afterwards comment on and close issues 5 to 12 with the self-identification line, and verify npm and the GitHub release.
+
+## Acceptance
+
+- [ ] The user confirmed the publish
+- [ ] npm view svg-bbox version prints 1.4.0 and the GitHub release exists
+
+## Approval log
+
+- 2026-12-10T10:28:36+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.

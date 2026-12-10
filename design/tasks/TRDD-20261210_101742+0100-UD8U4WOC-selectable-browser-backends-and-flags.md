@@ -1,0 +1,42 @@
+---
+trdd-id: UD8U4WOC
+title: Selectable browser backends and flags
+column: todo
+status: tasked
+created: 2026-12-10T10:17:42+0100
+updated: 2026-12-10T10:33:07+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:17:42+0100
+parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
+---
+
+# Selectable browser backends and flags
+
+## Task
+
+Do after the CDP adapter. One selector, --backend and SVG_BBOX_BACKEND: puppeteer (default), puppeteer-attach, cdp, cdp-attach, undetectable, launcher (chrome-launcher then puppeteer.connect), auto (default, or cdp-attach when no browser is installed but 127.0.0.1:9222 answers). --cdp-url gives the attach address, --cdp-allow-remote permits a non-loopback host, --undetectable-profile and --undetectable-keep-open, --browser and --browser-path.
+SBB_BROWSER_WS keeps forcing puppeteer-attach (test mode unchanged).
+Track ownership per browser object (WeakMap): attached browsers are only disconnected and only our context or tab is closed; Browser.close is never sent to them. Launched ones are closed, killed and their temp profile removed on every exit path.
+Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-utils.cjs parsers, lib/help-formatter.cjs.
+
+## Acceptance
+
+- [ ] sbb-getbbox and sbb-svg2png give results within 4 px on puppeteer, puppeteer-attach, cdp, cdp-attach and launcher with Brave
+- [ ] Attach backends leave the pre-existing tab list unchanged and the browser running
+- [ ] No browser process or temp profile is left after any backend run
+- [ ] Undetectable flow passes against a mock server (start, failure, stop only if started)
+- [ ] Non-loopback cdp url is refused without --cdp-allow-remote
+
+## Approval log
+
+- 2026-12-10T10:17:42+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.

@@ -4,7 +4,7 @@ title: SVG-BBOX v1.4.0 release readiness
 column: dev
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-10T10:04:23+0100
+updated: 2026-12-10T10:35:44+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -16,6 +16,7 @@ approved: true
 approval-judge: main-agent@svg-bbox
 approval-datetime: 2026-12-10T10:03:37+0100
 npt: [V999SULO, ZO4NS1G0, DMFM95Z5, 8G833VWR]
+eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQUXM8M, 3BG7RGKY, BLQLP3CL, Y6QIUEO0, BLQNWC1O, F8FJ8X9A, 7I9XZWA9, K315E61S, DIRSYN6U, HOVRENBA, GQ4XHLNF, XS99E2B9, 9S23PFX0, SSDXE6UO, TMEP3LQU, VI6L3429, D8X7HGBW, 6HB0TI93, HYW6HHP5, VADHXESI]
 ---
 
 # SVG-BBOX v1.4.0 release readiness

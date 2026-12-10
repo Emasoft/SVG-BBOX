@@ -1,10 +1,10 @@
 ---
 trdd-id: DMFM95Z5
 title: Reconcile the old auto-backup stashes
-column: todo
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:04:05+0100
-updated: 2026-12-10T10:04:28+0100
+updated: 2026-12-10T10:40:16+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -28,9 +28,15 @@ derived-kind: npt
 
 ## Acceptance
 
-- [ ] A keep or irrelevant table per examined stash is saved under reports_dev/svg-bbox-plan/
-- [ ] git stash list still shows 22 entries
+- [x] A keep or irrelevant table per examined stash is saved under reports_dev/svg-bbox-plan/
+- [x] git stash list still shows 22 entries
 
 ## Approval log
 
 - 2026-12-10T10:04:05+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T10:06:20+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T10:40:16+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
+
+## Findings
+
+- 2026-12-10 Tracked changes: stash 17 useful (inkscape test detection), 14 and 15 already in HEAD, 3, 12 and 21 not adopted (21 holds an unmerged --mode full behaviour change). Untracked files inside stashes 15 and 17 were not read. All 22 kept.

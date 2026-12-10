@@ -1,0 +1,34 @@
+---
+trdd-id: XMBC9Q9Z
+title: Issue 9 href rewrite corrupts data-href attributes
+column: todo
+status: tasked
+created: 2026-12-10T10:20:15+0100
+updated: 2026-12-10T10:33:20+0100
+current-owner: main-agent@svg-bbox
+created-by: main-agent@svg-bbox
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@svg-bbox
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@svg-bbox
+approval-datetime: 2026-12-10T10:20:15+0100
+parent-trdd: AU1P7GM7
+derived: true
+derived-kind: eht
+---
+
+# Issue 9 href rewrite corrupts data-href attributes
+
+lib/fbf.cjs about lines 289-315, SvgVisualBBox.js about 2626-2648: the regex word boundary matches data-href. Use a lookbehind such as /(?<![\w:.-])href\s*=\s*(["'])[^"']*\1/i and the same for xlink:href. Do not consume the preceding space. Regenerate SvgVisualBBox.min.js with bun run build and scripts/validate-build.cjs. Run tests/integration/fbf-cross-runtime.test.js.
+
+## Acceptance
+
+- [ ] A test fails before the fix and passes after it
+- [ ] bun run typecheck and eslint on the changed files pass
+
+## Approval log
+
+- 2026-12-10T10:20:15+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
