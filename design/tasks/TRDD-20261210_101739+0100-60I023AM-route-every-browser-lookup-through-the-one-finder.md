@@ -4,7 +4,7 @@ title: Route every browser lookup through the one finder
 column: todo
 status: tasked
 created: 2026-12-10T10:17:39+0100
-updated: 2026-12-10T10:32:57+0100
+updated: 2026-12-10T10:45:21+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor
@@ -43,3 +43,7 @@ Do after the detection card. Other places pick a browser on their own and miss B
 ## Approval log
 
 - 2026-12-10T10:17:39+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+- tests/integration/fbf-cross-runtime.test.js line 82 calls puppeteer.launch without executablePath, so it needs Puppeteer's own Chrome; use the finder.

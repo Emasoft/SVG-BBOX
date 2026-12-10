@@ -4,7 +4,7 @@ title: Inkscape tests must not touch tracked fixtures
 column: todo
 status: tasked
 created: 2026-12-10T10:20:55+0100
-updated: 2026-12-10T10:40:04+0100
+updated: 2026-12-10T10:45:21+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -35,3 +35,5 @@ tests/integration/sbb-inkscape-text2path.test.js about 239-251 writes into tests
 ## Findings
 
 - 2026-12-10 Stash 17 holds the detection fix for tests/integration/inkscape-path-flag.test.js about lines 30-41; see reports_dev/svg-bbox-plan/stash-reconciliation.md.
+- 2026-12-10 Seen during the full baseline run: the tests delete the tracked tests/fixtures/text-sample-paths.svg and leave untracked tests/fixtures/text-sample-paths_1.svg and tests/fixtures/text-sample.svg. None of the three may change after the fix.
+- 2026-12-10 Baseline: inkscape-extract (2 tests), inkscape-svg2png (1) and text2path overwrite (1) were killed by timeouts at load about 100; the text2path retry then fails because the earlier output file is still there. Re-run singly to separate slowness from a real hang.

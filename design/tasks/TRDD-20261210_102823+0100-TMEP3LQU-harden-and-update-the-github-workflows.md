@@ -4,7 +4,7 @@ title: Harden and update the GitHub workflows
 column: todo
 status: tasked
 created: 2026-12-10T10:28:23+0100
-updated: 2026-12-10T10:34:27+0100
+updated: 2026-12-10T10:45:22+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -31,3 +31,7 @@ Latest action versions looked up with gh api at execution time; third-party acti
 ## Approval log
 
 - 2026-12-10T10:28:23+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Findings
+
+- 2026-12-10 CI run 48512733308 on unchanged HEAD: Test and E2E ubuntu fail at browser install, 'Playwright does not support chromium on ubuntu26.04-x64'. Untested fix: set runs-on ubuntu-24.04 (for the E2E matrix change only runs-on so the required check name stays), or upgrade Playwright. Report: reports_dev/svg-bbox-plan/ci-baseline-diagnosis.md

@@ -18,8 +18,14 @@ playwright-report/
 
 # Generated files (git-cliff output format differs from Prettier)
 CHANGELOG.md
+# Generated files (git-cliff output format differs from Prettier)
+CHANGELOG.md
 
-# Temporary files
+# TRDD cards are written by trddgrep; reformatting them would corrupt its format
+design/
+
+# Local-only scratch folders
+*_dev/
 .tmp*/
 *.tmp
 *.log
