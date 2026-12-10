@@ -22,6 +22,7 @@ const require = createRequire(import.meta.url);
 const puppeteer = require('puppeteer');
 const { PNG } = require('pngjs');
 const { findBrowser } = require('../../lib/ensure-browser.cjs');
+const { reapBrowserGroupOnExit } = require('../../lib/puppeteer-utils.cjs');
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -162,6 +163,7 @@ describe.skipIf(!found || process.platform === 'win32')('browser backends', () =
       executablePath: found?.path,
       args: ['--no-sandbox']
     });
+    reapBrowserGroupOnExit(owner.process()); // TRDD-NMBE4SZ7
     try {
       const marker = await owner.newPage();
       await marker.setContent('<title>pre-existing</title>');

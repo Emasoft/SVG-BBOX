@@ -27,6 +27,7 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const puppeteer = require('puppeteer');
 const { findBrowser } = require('../../lib/ensure-browser.cjs');
+const { reapBrowserGroupOnExit } = require('../../lib/puppeteer-utils.cjs');
 
 const execFilePromise = promisify(execFile);
 
@@ -89,6 +90,7 @@ describe('FBF.SVG cross-runtime parity', () => {
         executablePath: detected ? detected.path : undefined,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
       });
+      reapBrowserGroupOnExit(browser.process()); // TRDD-NMBE4SZ7
     }, 30000);
 
     afterAll(async () => {

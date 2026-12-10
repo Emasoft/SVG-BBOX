@@ -26,6 +26,7 @@ import puppeteer from 'puppeteer';
 
 const require = createRequire(import.meta.url);
 const { findBrowser } = require('../../lib/ensure-browser.cjs');
+const { reapBrowserGroupOnExit } = require('../../lib/puppeteer-utils.cjs');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const UMD_SOURCE = path.join(REPO_ROOT, 'SvgVisualBBox.js');
@@ -42,6 +43,7 @@ beforeAll(async () => {
     executablePath: detected ? detected.path : undefined,
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
+  reapBrowserGroupOnExit(browser.process()); // TRDD-NMBE4SZ7
 }, 60000);
 
 afterAll(async () => {
