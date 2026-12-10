@@ -4,7 +4,7 @@ title: Route every browser lookup through the one finder
 column: todo
 status: tasked
 created: 2026-12-10T10:17:39+0100
-updated: 2026-12-10T10:45:21+0100
+updated: 2026-12-10T11:49:56+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor
@@ -47,3 +47,4 @@ Do after the detection card. Other places pick a browser on their own and miss B
 ## Notes
 
 - tests/integration/fbf-cross-runtime.test.js line 82 calls puppeteer.launch without executablePath, so it needs Puppeteer's own Chrome; use the finder.
+- tests/integration/umd-href-and-margin-guards.test.js (like fbf-cross-runtime) launches Puppeteer without a browser path; without SVG_BBOX_BROWSER_PATH/PUPPETEER_EXECUTABLE_PATH both fail on this machine. With Brave given, 18/18 pass (parity verified 2026-12-10 after 613690b).

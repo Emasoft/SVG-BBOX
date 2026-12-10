@@ -4,7 +4,7 @@ title: Inkscape tests must not touch tracked fixtures
 column: dev
 status: tasked
 created: 2026-12-10T10:20:55+0100
-updated: 2026-12-10T11:25:43+0100
+updated: 2026-12-10T11:55:09+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -18,6 +18,7 @@ approval-datetime: 2026-12-10T10:20:55+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [c8fb740]
 ---
 
 # Inkscape tests must not touch tracked fixtures
@@ -42,3 +43,4 @@ tests/integration/sbb-inkscape-text2path.test.js about 239-251 writes into tests
 - 2026-12-10 sbb-inkscape-svg2png.cjs run alone on the same file: success in 6.1 s. The hang appears only when the suite runs Inkscape tests concurrently; fix candidates are running those files serially or serializing Inkscape launches. Not yet reproduced with two parallel runs.
 - 2026-12-10 User instruction, verbatim: "also disable testing for the inkscape tools and scripts. inkscape has become extremely slow to read due to 10000+ fonts i have on my mac that inkscape loads at the start, taking minutes to bevome responsive. unless inkscape is not already running, the inkscape related tests should be skipped." Read as: Inkscape tests run only when an Inkscape process is already running, otherwise they are skipped. The earlier test kills are consistent with this slow start.
 - 2026-12-10 Correction: the 360 s durations were three attempts (retry x2) of about 120 s each, not one 360 s run.
+- 2026-12-10 Gating committed in c8fb740 (37 passed, 30 skipped, no Inkscape launched). Still open: with Inkscape running the tests have never run; sbb-inkscape-extract.test.js still writes the tracked tests/fixtures/multi-objects.svg in beforeAll when the gate is on; some old inkscapeAvailable guards could report a pass without running.

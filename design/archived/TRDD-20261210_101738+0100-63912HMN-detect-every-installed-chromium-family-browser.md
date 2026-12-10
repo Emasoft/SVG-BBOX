@@ -1,10 +1,10 @@
 ---
 trdd-id: 63912HMN
 title: Detect every installed Chromium-family browser
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:17:38+0100
-updated: 2026-12-10T11:25:42+0100
+updated: 2026-12-10T11:55:08+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -18,6 +18,7 @@ approval-datetime: 2026-12-10T10:17:38+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [65c8508]
 ---
 
 # Detect every installed Chromium-family browser
@@ -39,16 +40,17 @@ Today findBrowser() only knows Chrome and Chromium, so a Brave-only machine woul
 
 ## Acceptance
 
-- [ ] tests/unit/ensure-browser.test.js passes, including new cases for precedence, unknown id and no-download
-- [ ] With no SVG_BBOX variable set, sbb-getbbox works and findBrowser reports id brave
-- [ ] svg-bbox browsers lists Brave with its version
-- [ ] ~/.cache/puppeteer holds no downloaded browser
-- [ ] bun run typecheck and bun run lint pass
+- [x] tests/unit/ensure-browser.test.js passes, including new cases for precedence, unknown id and no-download
+- [x] With no SVG_BBOX variable set, sbb-getbbox works and findBrowser reports id brave
+- [x] svg-bbox browsers lists Brave with its version
+- [x] ~/.cache/puppeteer holds no downloaded browser
+- [x] bun run typecheck and bun run lint pass
 
 ## Approval log
 
 - 2026-12-10T10:17:38+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T10:45:53+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T11:55:08+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
 
 ## Notes
 
