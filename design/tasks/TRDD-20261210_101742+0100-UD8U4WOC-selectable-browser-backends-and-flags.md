@@ -1,10 +1,10 @@
 ---
 trdd-id: UD8U4WOC
 title: Selectable browser backends and flags
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-10T10:33:07+0100
+updated: 2026-12-10T14:31:38+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -40,3 +40,4 @@ Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-util
 ## Approval log
 
 - 2026-12-10T10:17:42+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T14:31:38+0100 — column → dev by main-agent@svg-bbox.
