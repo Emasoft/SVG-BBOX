@@ -1,10 +1,10 @@
 ---
 trdd-id: D4UTV1G9
 title: sbb-compare exits 1 on errors instead of 2
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T14:32:33+0100
-updated: 2026-12-10T14:38:27+0100
+updated: 2026-12-10T17:07:43+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -18,6 +18,7 @@ approval-datetime: 2026-12-10T14:32:33+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [7603be5]
 ---
 
 # sbb-compare exits 1 on errors instead of 2
@@ -30,16 +31,18 @@ Fix: give the thrown error exitCode 2. Update the help EXIT CODES block, tests/u
 
 ## Acceptance
 
-- [ ] Missing input file, invalid batch file and bad argument each exit 2, asserted by a test that fails before the fix
-- [ ] Identical images exit 0 and differing images exit 1
-- [ ] Help text lists 0, 1 and 2, asserted by a test
-- [ ] The older test files for sbb-compare pass
+- [x] Missing input file, invalid batch file and bad argument each exit 2, asserted by a test that fails before the fix
+- [x] Identical images exit 0 and differing images exit 1
+- [x] Help text lists 0, 1 and 2, asserted by a test
+- [x] The older test files for sbb-compare pass
 
 ## Approval log
 
 - 2026-12-10T14:32:33+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T14:38:27+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T17:07:43+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
 
 ## Notes
 
 2026-12-10 traced. Argument errors are a second path: parseArgs runs at the top of main() before the try and throws a plain Error, which getExitCode maps to 1. The fix must wrap main() so both paths exit 2. tests/integration/sbb-compare.test.js runCommandWithExitCode already treats 2 as the error code. No exit code table in README.md or API.md. Assigned to the UD8U4WOC worker as its first step, because both edit sbb-compare.cjs; this replaces the instruction above to wait for UD8U4WOC.
+Known exception: the unhandledRejection and uncaughtException handlers in lib/cli-utils.cjs still exit 1. sbb-compare builds its parser with createModeArgParser, which has no process.exit of its own. README.md line 384 mentions EXIT CODES tables; the earlier note that no doc covers exit codes was too narrow.

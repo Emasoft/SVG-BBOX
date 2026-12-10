@@ -1,10 +1,10 @@
 ---
 trdd-id: UD8U4WOC
 title: Selectable browser backends and flags
-column: dev
+column: blocked
 status: tasked
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-10T14:31:38+0100
+updated: 2026-12-10T17:08:29+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -18,6 +18,9 @@ approval-datetime: 2026-12-10T10:17:42+0100
 parent-trdd: AU1P7GM7
 derived: true
 derived-kind: eht
+implementation-commits: [df93d68]
+blocked-by: [NMBE4SZ7]
+pre-block-column: dev
 ---
 
 # Selectable browser backends and flags
@@ -31,13 +34,18 @@ Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-util
 
 ## Acceptance
 
-- [ ] sbb-getbbox and sbb-svg2png give results within 4 px on puppeteer, puppeteer-attach, cdp, cdp-attach and launcher with Brave
-- [ ] Attach backends leave the pre-existing tab list unchanged and the browser running
+- [x] sbb-getbbox and sbb-svg2png give results within 4 px on puppeteer, puppeteer-attach, cdp, cdp-attach and launcher with Brave
+- [x] Attach backends leave the pre-existing tab list unchanged and the browser running
 - [ ] No browser process or temp profile is left after any backend run
-- [ ] Undetectable flow passes against a mock server (start, failure, stop only if started)
-- [ ] Non-loopback cdp url is refused without --cdp-allow-remote
+- [x] Undetectable flow passes against a mock server (start, failure, stop only if started)
+- [x] Non-loopback cdp url is refused without --cdp-allow-remote
 
 ## Approval log
 
 - 2026-12-10T10:17:42+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T14:31:38+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T17:08:29+0100 — column → blocked by main-agent@svg-bbox.
+
+## Notes
+
+Committed in df93d68. Box 3 stays open: runs that hit the older hang (NMBE4SZ7) left orphaned Brave helpers. Box 1 passed, but the paired test needed retries under load for the same reason.
