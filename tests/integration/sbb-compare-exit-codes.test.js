@@ -62,6 +62,14 @@ describe('sbb-compare exit codes', () => {
     expect(result.status).toBe(2);
   });
 
+  // TRDD-PWF4BUK9: the next flag used to be taken as the value (--headless became
+  // the diff path and failed with 'Invalid file extension'), losing that flag.
+  it('exits 2 and names the flag when the next token is another flag', () => {
+    const result = run(['a.svg', 'same.svg', '--out-diff', '--headless']);
+    expect(result.stderr).toContain('Missing value for flag: --out-diff');
+    expect(result.status).toBe(2);
+  });
+
   it('exits 0 for identical images', () => {
     const result = run(['a.svg', 'same.svg']);
     expect({ status: result.status, stderr: result.stderr }).toMatchObject({ status: 0 });
