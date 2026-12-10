@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-10T17:37:37+0100
+updated: 2026-12-10T18:07:39+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -36,3 +36,4 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 ## Notes
 
 Add an invalid (pipe-separated) batch file case to tests/integration/sbb-compare-exit-codes.test.js. Run by hand 2026-12-10, it exits 2; the test only asserts a missing batch file.
+Done in c8f1f61: the invalid batch file case is now in the exit code test (8 of 8 passed).
