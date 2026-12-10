@@ -12,6 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
+import { isInkscapeRunning } from '../helpers/inkscape-running.js';
 
 const execFilePromise = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -24,6 +25,12 @@ const CLI_EXEC_TIMEOUT = CLI_TIMEOUT_MS * 4;
 const EXTRACT_PATH = path.join(__dirname, '../../sbb-inkscape-extract.cjs');
 const FIXTURES_DIR = path.join(__dirname, '../fixtures');
 const TEMP_DIR = path.join(__dirname, '../.tmp-inkscape-extract-tests');
+
+// WHY gate on a RUNNING Inkscape, not an installed one: with 10 000+ fonts a
+// cold Inkscape start takes minutes, so tests that launch it run only when
+// Inkscape is already running (owner order, 2026-12-10). See
+// tests/helpers/inkscape-running.js — the gate never launches Inkscape.
+const INKSCAPE_RUNNING = isInkscapeRunning();
 
 // Check if Inkscape is available WITHOUT launching it.
 // WHY: `inkscape --version` is slow on macOS power-user setups (10k+ fonts
@@ -77,6 +84,10 @@ describe('sbb-inkscape-extract Integration Tests', () => {
   let inkscapeAvailable = false;
 
   beforeAll(async () => {
+    // WHY: no setup when the Inkscape gate is off — every test that needs it is
+    // skipped, and the multi-objects.svg fixture write below must not happen.
+    if (!INKSCAPE_RUNNING) return;
+
     inkscapeAvailable = await checkInkscapeAvailable();
 
     // Create temp directory for test outputs
@@ -106,7 +117,7 @@ describe('sbb-inkscape-extract Integration Tests', () => {
     // It will be overwritten on next test run by beforeAll
   });
 
-  describe('Basic Object Extraction', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Basic Object Extraction', () => {
     it('should extract a single object by ID', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -141,7 +152,7 @@ describe('sbb-inkscape-extract Integration Tests', () => {
     });
   });
 
-  describe('With Margin Parameter', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('With Margin Parameter', () => {
     it('should extract object with margin', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -159,7 +170,7 @@ describe('sbb-inkscape-extract Integration Tests', () => {
     });
   });
 
-  describe('Error Handling', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Error Handling', () => {
     it('should fail gracefully for non-existent object ID', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -170,7 +181,7 @@ describe('sbb-inkscape-extract Integration Tests', () => {
     });
   });
 
-  describe('Batch Mode', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Batch Mode', () => {
     it('should process batch file with multiple extractions', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');

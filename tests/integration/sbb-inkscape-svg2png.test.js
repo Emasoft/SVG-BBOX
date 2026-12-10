@@ -12,6 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
+import { isInkscapeRunning } from '../helpers/inkscape-running.js';
 
 const execFilePromise = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -20,6 +21,12 @@ const __dirname = path.dirname(__filename);
 const SVG2PNG_PATH = path.join(__dirname, '../../sbb-inkscape-svg2png.cjs');
 const FIXTURES_DIR = path.join(__dirname, '../fixtures');
 const TEMP_DIR = path.join(__dirname, '../.tmp-inkscape-svg2png-tests');
+
+// WHY gate on a RUNNING Inkscape, not an installed one: with 10 000+ fonts a
+// cold Inkscape start takes minutes, so tests that launch it run only when
+// Inkscape is already running (owner order, 2026-12-10). See
+// tests/helpers/inkscape-running.js — the gate never launches Inkscape.
+const INKSCAPE_RUNNING = isInkscapeRunning();
 
 // INKSCAPE_EXEC_TIMEOUT: Timeout for Inkscape-based operations
 const INKSCAPE_EXEC_TIMEOUT = CLI_TIMEOUT_MS * 4;
@@ -71,6 +78,9 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
   let inkscapeAvailable = false;
 
   beforeAll(async () => {
+    // WHY: no setup when the Inkscape gate is off — every test that needs it is skipped.
+    if (!INKSCAPE_RUNNING) return;
+
     inkscapeAvailable = await checkInkscapeAvailable();
 
     // Create temp directory for test outputs
@@ -86,7 +96,7 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     }
   });
 
-  describe('Basic PNG Export', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Basic PNG Export', () => {
     it('should convert SVG to PNG', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -126,7 +136,7 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
   });
 
-  describe('With Dimensions', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('With Dimensions', () => {
     it('should export with specific width and height', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -148,7 +158,7 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
   });
 
-  describe('With DPI', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('With DPI', () => {
     it('should export with custom DPI', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -164,7 +174,7 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
   });
 
-  describe('Export Area Options', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Export Area Options', () => {
     it('should export with area-page option', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -188,7 +198,7 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
   });
 
-  describe('Compression and Quality', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Compression and Quality', () => {
     it('should export with compression level', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
@@ -212,7 +222,7 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
   });
 
-  describe('Background Options', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Background Options', () => {
     it('should export with background color', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');

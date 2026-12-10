@@ -11,8 +11,14 @@ const fs = require('fs');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
+import { isInkscapeRunning } from '../helpers/inkscape-running.js';
 
 const execFilePromise = promisify(execFile);
+
+// WHY gate on a RUNNING Inkscape: with 10 000+ fonts a cold Inkscape start
+// takes minutes, so tests that launch it run only when Inkscape is already
+// running (owner order, 2026-12-10). The gate itself never launches Inkscape.
+const INKSCAPE_RUNNING = isInkscapeRunning();
 
 // CLI_EXEC_TIMEOUT: Timeout for CLI tool execution in security tests
 // WHY use CLI_TIMEOUT_MS * 4: Security tests may trigger errors that take longer to handle
@@ -350,7 +356,10 @@ describe('CLI Security Integration Tests', () => {
   // BATCH FILE VALIDATION TESTS (sbb-text-to-path)
   // ============================================================================
 
-  describe('Batch File Security', () => {
+  // WHY skipIf: the batch file path passes validation, so sbb-inkscape-text2path
+  // reaches findInkscape(), which runs `inkscape --version` (launches Inkscape),
+  // before it reads the batch content.
+  describe.skipIf(!INKSCAPE_RUNNING)('Batch File Security', () => {
     it('should reject batch file with command injection in path', async () => {
       /**Test that batch files with malicious paths are rejected*/
       const batchPath = path.join(testDir, 'batch.txt');
@@ -645,7 +654,9 @@ describe('CLI Security Integration Tests', () => {
   // OUTPUT PATH SECURITY TESTS
   // ============================================================================
 
-  describe('Output Path Security', () => {
+  // WHY skipIf: the input path passes validation, so sbb-inkscape-text2path
+  // reaches findInkscape(), which runs `inkscape --version` (launches Inkscape).
+  describe.skipIf(!INKSCAPE_RUNNING)('Output Path Security', () => {
     it('should prevent writing outside allowed directories', async () => {
       /**Test that output cannot be written outside allowed dirs*/
       const validPath = path.join(testDir, 'test.svg');

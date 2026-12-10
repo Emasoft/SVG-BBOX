@@ -2,7 +2,8 @@
  * Integration Tests for sbb-inkscape-text2path.cjs
  *
  * Tests the Inkscape-based text-to-path conversion tool.
- * These tests require Inkscape to be installed on the system.
+ * Tests that launch Inkscape run only when an Inkscape process is already
+ * running (see tests/helpers/inkscape-running.js); otherwise they are skipped.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -12,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
+import { isInkscapeRunning } from '../helpers/inkscape-running.js';
 
 const execFilePromise = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -30,7 +32,22 @@ const PER_TEST_TIMEOUT = INKSCAPE_EXEC_TIMEOUT + 30000;
 
 const TEXT2PATH_PATH = path.join(__dirname, '../../sbb-inkscape-text2path.cjs');
 const FIXTURES_DIR = path.join(__dirname, '../fixtures');
-const TEMP_DIR = path.join(__dirname, '../.tmp-inkscape-text2path-tests');
+
+// WHY a fresh mkdtemp dir under tests/ (not tests/fixtures): batch mode writes
+// <input>-paths.svg NEXT TO each input, so running it on fixture inputs created
+// and then deleted the TRACKED tests/fixtures/text-sample-paths.svg. Every input
+// and output now lives in this per-run temp dir, so no run can create or delete
+// anything under tests/fixtures. It sits under tests/ because the CLI only
+// accepts paths inside the current working directory (the project root).
+const TEMP_DIR_PREFIX = path.join(__dirname, '../.tmp-inkscape-text2path-');
+/** @type {string} */
+let tempDir = '';
+
+// WHY gate on a RUNNING Inkscape, not an installed one: with 10 000+ fonts a
+// cold Inkscape start takes minutes, so tests that launch it run only when
+// Inkscape is already running (owner order, 2026-12-10). See
+// tests/helpers/inkscape-running.js — the gate never launches Inkscape.
+const INKSCAPE_RUNNING = isInkscapeRunning();
 
 // Check if Inkscape is available WITHOUT launching it.
 // WHY: `inkscape --version` is slow on macOS power-user setups (10k+ fonts
@@ -59,10 +76,10 @@ async function checkInkscapeAvailable() {
   return commonPaths.some((p) => fs.existsSync(p));
 }
 
-// Helper to run sbb-inkscape-text2path
+// Helper to run sbb-inkscape-text2path (input and output both in tempDir)
 async function runText2Path(inputSvg, args = []) {
-  const inputPath = path.join(FIXTURES_DIR, inputSvg);
-  const outputPath = path.join(TEMP_DIR, inputSvg.replace('.svg', '-paths.svg'));
+  const inputPath = path.join(tempDir, inputSvg);
+  const outputPath = path.join(tempDir, inputSvg.replace('.svg', '-out-paths.svg'));
 
   const { stdout, stderr } = await execFilePromise(
     'node',
@@ -85,12 +102,13 @@ describe('sbb-inkscape-text2path Integration Tests', () => {
   let inkscapeAvailable = false;
 
   beforeAll(async () => {
+    // WHY: no setup when the Inkscape gate is off — every test that needs it is skipped.
+    if (!INKSCAPE_RUNNING) return;
+
     inkscapeAvailable = await checkInkscapeAvailable();
 
-    // Create temp directory for test outputs
-    if (!fs.existsSync(TEMP_DIR)) {
-      fs.mkdirSync(TEMP_DIR, { recursive: true });
-    }
+    // Per-run temp directory for every input and output
+    tempDir = fs.mkdtempSync(TEMP_DIR_PREFIX);
 
     // Create a test SVG with text elements
     const textSvg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -98,23 +116,23 @@ describe('sbb-inkscape-text2path Integration Tests', () => {
   <text x="10" y="30" font-family="Arial" font-size="20" fill="black">Hello World</text>
   <text x="10" y="60" font-family="Arial" font-size="16" fill="blue">Test Text</text>
 </svg>`;
-    fs.writeFileSync(path.join(FIXTURES_DIR, 'text-sample.svg'), textSvg);
+    fs.writeFileSync(path.join(tempDir, 'text-sample.svg'), textSvg);
+
+    // Copy (read-only use of the fixture) the no-text SVG into the temp dir
+    fs.copyFileSync(
+      path.join(FIXTURES_DIR, 'simple-rect.svg'),
+      path.join(tempDir, 'simple-rect.svg')
+    );
   });
 
   afterAll(() => {
-    // Clean up temp directory
-    if (fs.existsSync(TEMP_DIR)) {
-      fs.rmSync(TEMP_DIR, { recursive: true, force: true });
-    }
-
-    // Clean up test fixture
-    const testFixture = path.join(FIXTURES_DIR, 'text-sample.svg');
-    if (fs.existsSync(testFixture)) {
-      fs.unlinkSync(testFixture);
+    // Remove the whole per-run temp directory (inputs and outputs)
+    if (tempDir && fs.existsSync(tempDir)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
     }
   });
 
-  describe('Basic Text to Path Conversion', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Basic Text to Path Conversion', () => {
     it(
       'should convert text elements to paths',
       async () => {
@@ -161,15 +179,15 @@ describe('sbb-inkscape-text2path Integration Tests', () => {
     });
   });
 
-  describe('Overwrite Behavior', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Overwrite Behavior', () => {
     it('should fail if output exists without --overwrite', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
         return;
       }
 
-      const inputPath = path.join(FIXTURES_DIR, 'simple-rect.svg');
-      const outputPath = path.join(TEMP_DIR, 'overwrite-fail-test-paths.svg');
+      const inputPath = path.join(tempDir, 'simple-rect.svg');
+      const outputPath = path.join(tempDir, 'overwrite-fail-test-paths.svg');
 
       // First conversion should succeed
       await execFilePromise('node', [TEXT2PATH_PATH, inputPath, outputPath, '--skip-comparison'], {
@@ -192,8 +210,8 @@ describe('sbb-inkscape-text2path Integration Tests', () => {
         return;
       }
 
-      const outputPath = path.join(TEMP_DIR, 'overwrite-test-paths.svg');
-      const inputPath = path.join(FIXTURES_DIR, 'text-sample.svg');
+      const outputPath = path.join(tempDir, 'overwrite-test-paths.svg');
+      const inputPath = path.join(tempDir, 'text-sample.svg');
 
       // First conversion
       await execFilePromise('node', [TEXT2PATH_PATH, inputPath, outputPath, '--skip-comparison'], {
@@ -213,18 +231,19 @@ describe('sbb-inkscape-text2path Integration Tests', () => {
     });
   });
 
-  describe('Batch Processing', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('Batch Processing', () => {
     it('should process multiple files in batch mode', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
         return;
       }
 
-      // Create batch file
-      const batchFile = path.join(TEMP_DIR, 'batch.txt');
+      // Create batch file; inputs are the temp-dir copies, so the
+      // auto-generated <input>-paths.svg outputs also land in tempDir
+      const batchFile = path.join(tempDir, 'batch.txt');
       const batchContent = [
-        path.join(FIXTURES_DIR, 'text-sample.svg'),
-        path.join(FIXTURES_DIR, 'simple-rect.svg')
+        path.join(tempDir, 'text-sample.svg'),
+        path.join(tempDir, 'simple-rect.svg')
       ].join('\n');
       fs.writeFileSync(batchFile, batchContent);
 
@@ -235,31 +254,20 @@ describe('sbb-inkscape-text2path Integration Tests', () => {
         { timeout: 120000 }
       );
 
-      // Check that outputs were created
-      const output1 = path.join(FIXTURES_DIR, 'text-sample-paths.svg');
-      const output2 = path.join(FIXTURES_DIR, 'simple-rect-paths.svg');
-
-      expect(fs.existsSync(output1)).toBe(true);
-      expect(fs.existsSync(output2)).toBe(true);
-
-      // Clean up batch outputs
-      if (fs.existsSync(output1)) {
-        fs.unlinkSync(output1);
-      }
-      if (fs.existsSync(output2)) {
-        fs.unlinkSync(output2);
-      }
+      // Check that outputs were created (afterAll removes tempDir)
+      expect(fs.existsSync(path.join(tempDir, 'text-sample-paths.svg'))).toBe(true);
+      expect(fs.existsSync(path.join(tempDir, 'simple-rect-paths.svg'))).toBe(true);
     });
   });
 
-  describe('File Size Changes', () => {
+  describe.skipIf(!INKSCAPE_RUNNING)('File Size Changes', () => {
     it('should produce larger file (paths are more verbose than text)', async () => {
       if (!inkscapeAvailable) {
         console.warn('⚠️  Skipping test: Inkscape not installed');
         return;
       }
 
-      const inputPath = path.join(FIXTURES_DIR, 'text-sample.svg');
+      const inputPath = path.join(tempDir, 'text-sample.svg');
       const { outputPath } = await runText2Path('text-sample.svg', ['--overwrite']);
 
       const inputSize = fs.statSync(inputPath).size;
