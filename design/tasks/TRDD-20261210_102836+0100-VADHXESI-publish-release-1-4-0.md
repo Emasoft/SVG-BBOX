@@ -4,7 +4,7 @@ title: Publish release 1.4.0
 column: todo
 status: tasked
 created: 2026-12-10T10:28:36+0100
-updated: 2026-12-11T00:04:45+0100
+updated: 2026-12-11T00:08:26+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -28,6 +28,7 @@ After verification. Show version, changes and results; ask the user once before 
 
 - [ ] The user confirmed the publish
 - [ ] npm view svg-bbox version prints 1.4.0 and the GitHub release exists
+- [ ] The published GitHub release notes name the accepted puppeteer 26 limits and every behaviour change listed under Open items
 
 ## Approval log
 
