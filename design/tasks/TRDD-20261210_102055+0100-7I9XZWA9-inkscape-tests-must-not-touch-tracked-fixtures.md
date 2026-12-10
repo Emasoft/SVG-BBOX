@@ -1,10 +1,10 @@
 ---
 trdd-id: 7I9XZWA9
 title: Inkscape tests must not touch tracked fixtures
-column: dev
+column: todo
 status: tasked
 created: 2026-12-10T10:20:55+0100
-updated: 2026-12-10T11:55:09+0100
+updated: 2026-12-10T11:57:42+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -33,6 +33,7 @@ tests/integration/sbb-inkscape-text2path.test.js about 239-251 writes into tests
 
 - 2026-12-10T10:20:55+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T11:18:01+0100 — column → dev by main-agent@svg-bbox.
+- 2026-12-10T11:57:42+0100 — column → todo by main-agent@svg-bbox.
 
 ## Findings
 
@@ -44,3 +45,4 @@ tests/integration/sbb-inkscape-text2path.test.js about 239-251 writes into tests
 - 2026-12-10 User instruction, verbatim: "also disable testing for the inkscape tools and scripts. inkscape has become extremely slow to read due to 10000+ fonts i have on my mac that inkscape loads at the start, taking minutes to bevome responsive. unless inkscape is not already running, the inkscape related tests should be skipped." Read as: Inkscape tests run only when an Inkscape process is already running, otherwise they are skipped. The earlier test kills are consistent with this slow start.
 - 2026-12-10 Correction: the 360 s durations were three attempts (retry x2) of about 120 s each, not one 360 s run.
 - 2026-12-10 Gating committed in c8fb740 (37 passed, 30 skipped, no Inkscape launched). Still open: with Inkscape running the tests have never run; sbb-inkscape-extract.test.js still writes the tracked tests/fixtures/multi-objects.svg in beforeAll when the gate is on; some old inkscapeAvailable guards could report a pass without running.
+- 2026-12-10 NEXT for this card (after the routing and CDP workers finish): move the multi-objects.svg write in sbb-inkscape-extract.test.js into its temp dir, fold the old inkscapeAvailable guards into the skip condition, and find the handle behind vitest's 'something prevents Vite server from exiting' seen in the Inkscape-files run. 3 cli-security tests now run only with Inkscape open.

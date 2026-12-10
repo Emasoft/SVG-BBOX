@@ -4,7 +4,7 @@ title: SVG-BBOX v1.4.0 release readiness
 column: dev
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-10T11:49:56+0100
+updated: 2026-12-10T11:57:42+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -31,6 +31,7 @@ eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQU
 - Gotcha: vitest globalSetup launches a browser for every run, so export SVG_BBOX_BROWSER_PATH and SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1 until autodetection lands.
 - 2026-12-10 Browser precedence changed after review (supersedes Reconciled decisions): SVG_BBOX_BROWSER_PATH, PUPPETEER_EXECUTABLE_PATH, SVG_BBOX_BROWSER, Puppeteer bundled, CHROME_PATH, CHROME_BIN, system, Playwright cache. Reviewer concern, unverified: CI runners may set CHROME_BIN.
 - 2026-12-10 NEXT (supersedes the first NEXT ACTION above): done = Phase 0, baseline, issues 9/7 (613690b), detection (65c8508; card 63912HMN waits only for full lint). Running = Inkscape test gating (7I9XZWA9). Then = card 60I023AM, CDP cards 3V6OJ74R and UD8U4WOC, remaining issue cards, dependencies, CI, release pipeline, verification, release. Prefixed attributes such as foo:id still count as id, accepted as pre-existing.
+- 2026-12-10 Inkscape gating committed (c8fb740); 7I9XZWA9 back in todo. Running now: 60I023AM + BLQLP3CL (routing worker), 3V6OJ74R (CDP worker).
 
 ## Goal and the user words
 

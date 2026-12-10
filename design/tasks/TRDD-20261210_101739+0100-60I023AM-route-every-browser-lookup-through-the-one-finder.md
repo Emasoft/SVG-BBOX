@@ -1,10 +1,10 @@
 ---
 trdd-id: 60I023AM
 title: Route every browser lookup through the one finder
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:17:39+0100
-updated: 2026-12-10T11:49:56+0100
+updated: 2026-12-10T11:55:23+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor
@@ -43,6 +43,7 @@ Do after the detection card. Other places pick a browser on their own and miss B
 ## Approval log
 
 - 2026-12-10T10:17:39+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-10T11:55:23+0100 — column → dev by main-agent@svg-bbox.
 
 ## Notes
 
