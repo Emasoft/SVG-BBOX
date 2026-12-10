@@ -5067,7 +5067,8 @@ validate_ci_oidc() {
         # Check for v* pattern in context of tags section (next 5 lines or inline)
         # NOTE: Use section-aware extraction to avoid matching comments or unrelated content
         local TAGS_SECTION
-        TAGS_SECTION=$(sed -n '/^\s*tags:/,/^\s*[a-z_-]*:/p' "$PUBLISH_WORKFLOW" | head -10)
+        # WHY [[:space:]]: BSD sed (macOS) has no \s, so the section came out empty
+        TAGS_SECTION=$(sed -n '/^[[:space:]]*tags:/,/^[[:space:]]*[a-z_-]*:/p' "$PUBLISH_WORKFLOW" | head -10)
         if echo "$TAGS_SECTION" | grep -qE "v\*|'v\*'|\"v\*\""; then
             HAS_TAGS_TRIGGER=true
         fi

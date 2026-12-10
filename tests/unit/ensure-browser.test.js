@@ -167,7 +167,7 @@ describe('ensure-browser', () => {
     it('should give every id candidate paths on macOS, and Brave the verified one', () => {
       const candidates = ensureBrowser.getBrowserCandidates({
         platform: 'darwin',
-        home: '/Users/someone',
+        home: '/fake-home',
         env: {}
       });
       for (const candidate of candidates) {
@@ -177,7 +177,7 @@ describe('ensure-browser', () => {
       const brave = candidates.find((c) => c.id === 'brave');
       expect(brave.paths).toContain('/Applications/Brave Browser.app/Contents/MacOS/Brave Browser');
       expect(brave.paths).toContain(
-        '/Users/someone/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
+        '/fake-home/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
       );
     });
 
