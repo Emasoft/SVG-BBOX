@@ -4,7 +4,7 @@ title: A flag that needs a value swallows the next flag as its value
 column: todo
 status: tasked
 created: 2026-12-10T18:07:08+0100
-updated: 2026-12-10T18:07:36+0100
+updated: 2026-12-10T18:16:03+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -32,3 +32,7 @@ createModeArgParser in lib/cli-utils.cjs (about line 930) only rejects a value f
 ## Approval log
 
 - 2026-12-10T18:07:08+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+Reproduced 2026-12-10: sbb-compare rect.svg rect.svg --no-html --out-diff --headless exits 2 with 'Invalid file extension. Expected: .png'.
