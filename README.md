@@ -381,7 +381,8 @@ Every tool also exposes:
 
 - `-h, --help` — full help screen
 - `-v, --version` — version string
-- A consistent EXIT CODES table (see each tool's `--help`)
+- A consistent EXIT CODES table (see each tool's `--help`). `sbb-compare` uses 0
+  (identical), 1 (images differ) and 2 (any error).
 
 ### From Source
 

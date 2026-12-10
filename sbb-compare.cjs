@@ -499,19 +499,19 @@ function parseArgs(argv) {
         }
       ]
     },
-    // WHY (issue #8): these are the codes the CLI really returns, measured by
-    // running it. Errors exit 1, not 2: runCLI() exits with getExitCode(),
-    // which overrides the COMPARISON_ERROR (2) that main() sets in its catch.
+    // WHY (TRDD-D4UTV1G9): 1 is reserved for "images differ"; every error exits 2
+    // (see the require.main wrapper at the bottom of this file).
     exitCodes: [
       [
         0,
         'Images identical (0% difference). With --batch: the list was processed ' +
           '(per-pair results, including failed pairs, are in the JSON).'
       ],
+      [1, 'Images differ (>0% difference).'],
       [
-        1,
-        'Images differ (>0% difference), or an error occurred: invalid arguments, ' +
-          'file not found, invalid --batch file, comparison failure.'
+        2,
+        'An error occurred: invalid arguments, file not found, invalid --batch file, ' +
+          'comparison failure.'
       ]
     ],
     notes:
@@ -3080,8 +3080,19 @@ async function main() {
 // SECURITY: Run with CLI error handling
 // WHY require.main guard: lets tests `require('./sbb-compare.cjs')` to call
 // main() in-process without immediately running it.
+// WHY the wrapper (TRDD-D4UTV1G9): runCLI() exits with getExitCode(error), which
+// returns 1 for argument errors (thrown by parseArgs before main()'s try) and for
+// the rewrapped comparison errors. 1 means "images differ", so every error is
+// tagged with COMPARISON_ERROR (2).
 if (require.main === module) {
-  runCLI(main);
+  runCLI(async () => {
+    try {
+      await main();
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      throw Object.assign(error, { exitCode: EXIT_CODES.COMPARISON_ERROR });
+    }
+  });
 }
 
 // WHY bare main (not runCLI(main)): tests handle exit-code capture themselves.
