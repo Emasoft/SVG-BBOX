@@ -624,7 +624,7 @@ await SvgVisualBBox.setViewBoxOnObjects(svgElement, objectIds, options);
   aspect: 'stretch' | 'meet' | 'slice',    // Legacy option for fitting (default: 'stretch')
   aspectRatioMode: 'meet' | 'slice',       // preserveAspectRatio mode (default: 'meet')
   align: string,                            // preserveAspectRatio alignment (default: 'xMidYMid')
-  margin: number,                           // Margin around objects in SVG units (default: 0)
+  margin: number | string,                  // User units, or '10', '10px', '5%' (default: 0)
   visibility: 'unchanged' | 'show' | 'hide', // How to handle non-target visibility (default: 'unchanged')
   visibilityList: Object | null,           // Custom visibility map {id: 'visible'|'hidden'} (default: null)
   saveVisibilityList: boolean,             // Return visibility states for restoration (default: false)
@@ -632,6 +632,33 @@ await SvgVisualBBox.setViewBoxOnObjects(svgElement, objectIds, options);
   bboxOptions: Object                      // Options passed to bbox computation (default: {})
 }
 ```
+
+#### Margin forms and errors
+
+`margin` accepts:
+
+- a finite number, in SVG user units (`10`);
+- a string holding a number in user units (`'10'`);
+- a string in screen pixels (`'10px'`), converted with the current scale
+  (rendered width / viewBox width);
+- a string in percent of the bounding-box diagonal (`'5%'`).
+
+`setViewBoxOnObjects()` throws an `Error`, before it changes the SVG, when:
+
+- `margin` is a string in any other form or unit (`'10em'`, `'5mm'`, `'2pt'`,
+  `'abc'`): message `unsupported margin "<value>"`;
+- `margin` is not a string and not a finite number (`Infinity`, `NaN`, an
+  object): message `unsupported margin <value>`;
+- `margin` is in `px` and there is no usable viewBox width, or the SVG renders 0
+  px wide: message `cannot convert margin "<value>" from px to user units`. A 0
+  viewBox width falls back to the `width` attribute, then to the rendered width,
+  before this check. Use a margin in user units, or call it when the SVG has a
+  non-zero rendered width.
+
+Before v1.4.0 these cases were silently accepted: an unparsed string used a
+margin of 0, a string like `1.2.3px` was truncated to `1.2px`, and a 0 width,
+`Infinity`, `NaN` or a non-number wrote `Infinity` or `NaN` into the viewBox (a
+`NaN` margin became 0).
 
 #### Returns
 

@@ -2128,11 +2128,12 @@
    * @param {string} [options.align] - SVG alignment like 'xMidYMid', 'xMinYMin', etc. (default: 'xMidYMid')
    * @param {string} [options.visibility] - 'unchanged' | 'hideAllExcept' | 'hideTargets' | 'restoreList' (default: 'unchanged')
    * @param {Object} [options.visibilityList] - Visibility state to restore (only for visibility: 'restoreList')
-   * @param {number|string} [options.margin] - Margin around bbox in user units, px, or screen units (default: 0)
+   * @param {number|string} [options.margin] - Margin around bbox: a number in user units, or a string "10" (user units), "10px" (screen pixels) or "5%" (of the bbox diagonal) (default: 0)
    * @param {boolean} [options.saveVisibilityList] - Return current visibility state (default: false)
    * @param {boolean} [options.dryRun] - Compute only, don't modify SVG (default: false)
    * @param {Object} [options.bboxOptions] - Options passed to bbox computation functions
    * @returns {Promise<Object>} Result with newViewBox, oldViewBox, bbox, visibilityList, restore function
+   * @throws {Error} If options.margin is not a finite number (Infinity, NaN, objects) or a string "<n>", "<n>px" or "<n>%" (em, mm, pt, ... are rejected), or if it is in px and there is no usable viewBox width (a 0 viewBox width falls back to the width attribute, then to the rendered width) or the SVG renders 0 px wide
    */
   async function setViewBoxOnObjects(target, objectIds, options) {
     // Set default options
@@ -2144,7 +2145,9 @@
       align: options.align || 'xMidYMid',
       visibility: options.visibility || 'unchanged',
       visibilityList: options.visibilityList || null,
-      margin: options.margin || 0,
+      // WHY keep NaN: `NaN || 0` would silently turn it into a 0 margin; it
+      // must reach the finite-number check below and throw (issue #7).
+      margin: Number.isNaN(options.margin) ? NaN : options.margin || 0,
       saveVisibilityList: options.saveVisibilityList || false,
       dryRun: options.dryRun || false,
       bboxOptions: options.bboxOptions || {}
@@ -2241,29 +2244,59 @@
       oldViewBox.height = rect.height;
     }
 
-    // Parse margin (support user units, px, or screen units)
+    // Parse margin: a number (user units), or a string holding a number in
+    // user units, "<n>px" or "<n>%" (of the bbox diagonal).
+    // WHY it throws (issue #7): a px margin used to be divided by a scale of
+    // 0 when the SVG rendered 0 px wide (or no usable width was found), which
+    // wrote "-Infinity -Infinity Infinity Infinity" into the viewBox, and any
+    // other unit (em, mm, pt, ...) silently fell back to a margin of 0. Both,
+    // and a non-finite number, now fail before the SVG is touched.
     let marginInUserUnits = 0;
     if (typeof opts.margin === 'string') {
-      const marginMatch = opts.margin.match(/^(-?[\d.]+)(px|%)?$/);
-      if (marginMatch && marginMatch[1]) {
-        const value = parseFloat(marginMatch[1]);
-        const unit = marginMatch[2];
+      const marginMatch = opts.margin.trim().match(/^(-?(?:\d+(?:\.\d*)?|\.\d+))(px|%)?$/);
+      const value = marginMatch && marginMatch[1] ? parseFloat(marginMatch[1]) : NaN;
+      if (!marginMatch || !Number.isFinite(value)) {
+        throw new Error(
+          `setViewBoxOnObjects: unsupported margin "${opts.margin}". ` +
+            'Use a number in user units, or a string like "10", "10px" or "5%".'
+        );
+      }
+      const unit = marginMatch[2];
 
-        if (unit === 'px') {
-          // Convert px to user units using current scale
-          const rect = svgRoot.getBoundingClientRect();
-          const scaleX = rect.width / oldViewBox.width;
-          marginInUserUnits = value / scaleX;
-        } else if (unit === '%') {
-          // Percentage of bbox diagonal
-          const diagonal = Math.sqrt(bbox.width * bbox.width + bbox.height * bbox.height);
-          marginInUserUnits = (value / 100) * diagonal;
-        } else {
-          // User units
-          marginInUserUnits = value;
+      if (unit === 'px') {
+        // Convert px to user units using current scale
+        const rect = svgRoot.getBoundingClientRect();
+        const scaleX = rect.width / oldViewBox.width;
+        if (
+          !Number.isFinite(oldViewBox.width) ||
+          oldViewBox.width <= 0 ||
+          !Number.isFinite(scaleX) ||
+          scaleX <= 0
+        ) {
+          throw new Error(
+            `setViewBoxOnObjects: cannot convert margin "${opts.margin}" from px to user units: ` +
+              `the SVG renders ${rect.width}px wide for a viewBox width of ${oldViewBox.width}. ` +
+              'Call it when the SVG has a non-zero rendered width, or give the margin in user units.'
+          );
         }
+        marginInUserUnits = value / scaleX;
+      } else if (unit === '%') {
+        // Percentage of bbox diagonal
+        const diagonal = Math.sqrt(bbox.width * bbox.width + bbox.height * bbox.height);
+        marginInUserUnits = (value / 100) * diagonal;
+      } else {
+        // User units
+        marginInUserUnits = value;
       }
     } else {
+      // WHY: a non-finite or non-number margin (Infinity, an object) would
+      // otherwise write Infinity or NaN into the viewBox, as in issue #7.
+      if (typeof opts.margin !== 'number' || !Number.isFinite(opts.margin)) {
+        throw new Error(
+          `setViewBoxOnObjects: unsupported margin ${String(opts.margin)}. ` +
+            'Use a finite number in user units, or a string like "10", "10px" or "5%".'
+        );
+      }
       marginInUserUnits = opts.margin;
     }
 
@@ -2521,7 +2554,7 @@
    */
   function _fbfFindElementById(svg, tagName, idValue) {
     const idAttr = new RegExp(
-      `<${tagName}\\b[^>]*?\\bid\\s*=\\s*["']${_fbfEscapeRegex(idValue)}["'][^>]*?>`,
+      `<${tagName}\\b[^>]*?(?<![\\w.-])id\\s*=\\s*["']${_fbfEscapeRegex(idValue)}["'][^>]*?>`,
       'i'
     );
     const m = idAttr.exec(svg);
@@ -2580,7 +2613,9 @@
         hasProskenion: false
       };
     }
-    const idRe = /\bid\s*=\s*["']FRAME(\d+)["']/g;
+    // WHY (?<![\w.-]) not \b: \b matches after a hyphen, so data-id="FRAME..."
+    // or data-id="PROSKENION" counted as real ids. Same as lib/fbf.cjs.
+    const idRe = /(?<![\w.-])id\s*=\s*["']FRAME(\d+)["']/g;
     const seen = new Map();
     let match;
     while ((match = idRe.exec(svg)) !== null) {
@@ -2591,7 +2626,7 @@
       seen.set(id, { id, number: parseInt(digits, 10), padWidth: digits.length });
     }
     const frames = Array.from(seen.values()).sort((a, b) => a.number - b.number);
-    const hasProskenion = /\bid\s*=\s*["']PROSKENION["']/.test(svg);
+    const hasProskenion = /(?<![\w.-])id\s*=\s*["']PROSKENION["']/.test(svg);
     let padWidth = 0;
     for (const f of frames) if (f.padWidth > padWidth) padWidth = f.padWidth;
     return {
@@ -2629,11 +2664,16 @@
     // WHY: rewrite BOTH xlink:href and SVG2 plain href, because some
     // FBF generators emit either or both. Leaving the wrong one alone
     // would let the original frame leak through after pinning.
-    result = result.replace(/\bxlink:href\s*=\s*["'][^"']*["']/i, () => {
+    // WHY the (?<![\w:.-]) lookbehind (issue #9): `\b` also matches after a
+    // hyphen, so `data-href` and other `*-href` attributes were rewritten.
+    // Must stay identical to setHrefAttribute() in lib/fbf.cjs (see
+    // tests/integration/umd-href-and-margin-guards.test.js). Each quote style
+    // is matched on its own so a value holding the other quote is still found.
+    result = result.replace(/(?<![\w:.-])xlink:href\s*=\s*(?:"[^"]*"|'[^']*')/i, () => {
       replacedAny = true;
       return `xlink:href="${newHref}"`;
     });
-    result = result.replace(/(?<!:)\bhref\s*=\s*["'][^"']*["']/i, () => {
+    result = result.replace(/(?<![\w:.-])href\s*=\s*(?:"[^"]*"|'[^']*')/i, () => {
       replacedAny = true;
       return `href="${newHref}"`;
     });

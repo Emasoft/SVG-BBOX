@@ -277,6 +277,65 @@ describe('lib/fbf.cjs — internal helpers', () => {
     expect(both).toMatch(/(?<!:)href="#b"/);
   });
 
+  it('setHrefAttribute preserves data-href after the real href (issue #9)', () => {
+    /** A custom *-href attribute is user data and must never be rewritten. */
+    const input = '<use id="PROSKENION" xlink:href="#FRAME00001" data-href="#user-metadata"/>';
+    expect(setHrefAttribute(input, '#FRAME00002')).toBe(
+      '<use id="PROSKENION" xlink:href="#FRAME00002" data-href="#user-metadata"/>'
+    );
+  });
+
+  it('setHrefAttribute rewrites the real href when a *-href attribute comes first (issue #9)', () => {
+    /** Without the g flag the old regex consumed data-href and left the real href stale. */
+    expect(setHrefAttribute('<use data-href="#keep" href="#a">', '#b')).toBe(
+      '<use data-href="#keep" href="#b">'
+    );
+    expect(setHrefAttribute('<use data-xlink:href="#keep" xlink:href="#a">', '#b')).toBe(
+      '<use data-xlink:href="#keep" xlink:href="#b">'
+    );
+    expect(setHrefAttribute('<use my-href="#keep" xlink:href="#a" href="#a">', '#b')).toBe(
+      '<use my-href="#keep" xlink:href="#b" href="#b">'
+    );
+  });
+
+  it('setHrefAttribute injects xlink:href when only a data-href is present (issue #9)', () => {
+    /** data-href is not a link, so the tag has no href and one must be injected. */
+    expect(setHrefAttribute('<use id="PROSKENION" data-href="#keep"/>', '#FRAME00001')).toBe(
+      '<use id="PROSKENION" data-href="#keep" xlink:href="#FRAME00001"/>'
+    );
+  });
+
+  it('setHrefAttribute rewrites a value holding the other quote character', () => {
+    /** A value like "a'b" must be replaced, not left beside an injected duplicate. */
+    expect(setHrefAttribute(`<use xlink:href="a'b">`, '#c')).toBe('<use xlink:href="#c">');
+    expect(setHrefAttribute(`<use href='a"b'>`, '#c')).toBe('<use href="#c">');
+  });
+
+  it('describeFbf ignores data-id decoys for PROSKENION and FRAME ids', () => {
+    /** `\bid` matched after a hyphen, so data-id counted as a real id. */
+    const decoyOnly =
+      '<svg><use data-id="PROSKENION" xlink:href="#FRAME00001"/>' +
+      '<defs><g id="FRAME00001"/></defs></svg>';
+    expect(describeFbf(decoyOnly).hasProskenion).toBe(false);
+    expect(describeFbf(decoyOnly).isFbf).toBe(false);
+    const extraFrame =
+      '<svg><use id="PROSKENION" xlink:href="#FRAME00001"/>' +
+      '<defs><g id="FRAME00001"/><g data-id="FRAME00009"/></defs></svg>';
+    const desc = describeFbf(extraFrame);
+    expect(desc.frames.map((f) => f.id)).toEqual(['FRAME00001']);
+    expect(desc.maxFrame).toBe(1);
+  });
+
+  it('findElementById skips a data-id decoy and still accepts xml:id', () => {
+    /** The decoy comes first; the real id must be the one found. */
+    const svg = '<g><use data-id="X"/><use id="X"/></g>';
+    const found = findElementById(svg, 'use', 'X');
+    expect(found).not.toBeNull();
+    expect(svg.slice(found.openStart, found.openEnd)).toBe('<use id="X"/>');
+    /** xml:id is an id in SVG 1.1 and matched before; it must keep matching. */
+    expect(findElementById('<g xml:id="Y"/>', 'g', 'Y')).not.toBeNull();
+  });
+
   it('setHrefAttribute injects xlink:href when absent on a paired tag', () => {
     /** Defensive: an FBF with PROSKENION but no href should still pin cleanly. */
     expect(setHrefAttribute('<use id="PROSKENION">', '#FRAME00001')).toBe(
