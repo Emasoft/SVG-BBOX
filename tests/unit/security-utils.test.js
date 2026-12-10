@@ -186,6 +186,57 @@ describe('Security Utils', () => {
 
       assert.throws(() => securityUtils.readSVGFileSafe(nonExistent), /File not found/);
     });
+
+    // TRDD-BUF8WL6K: readSVGFileSafe must honor the caller's allowedDirs
+    // (sbb-compare --allow-paths / --trusted-mode), and still default to CWD only.
+    describe('allowedDirs option', () => {
+      const validSVG = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
+      let allowedDir = '';
+      let otherDir = '';
+
+      beforeEach(() => {
+        allowedDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sbb-allowed-')));
+        otherDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sbb-other-')));
+        fs.writeFileSync(path.join(allowedDir, 'in.svg'), validSVG);
+        fs.writeFileSync(path.join(otherDir, 'out.svg'), validSVG);
+      });
+
+      afterEach(() => {
+        fs.rmSync(allowedDir, { recursive: true, force: true });
+        fs.rmSync(otherDir, { recursive: true, force: true });
+      });
+
+      it('reads a file inside an allowed directory outside the CWD', () => {
+        const content = securityUtils.readSVGFileSafe(path.join(allowedDir, 'in.svg'), {
+          allowedDirs: [process.cwd(), allowedDir]
+        });
+        assert.strictEqual(content, validSVG);
+      });
+
+      it('rejects a file outside the CWD and every allowed directory', () => {
+        assert.throws(
+          () =>
+            securityUtils.readSVGFileSafe(path.join(otherDir, 'out.svg'), {
+              allowedDirs: [process.cwd(), allowedDir]
+            }),
+          /outside allowed directories/
+        );
+      });
+
+      it('rejects a file outside the CWD when no allowedDirs is given', () => {
+        assert.throws(
+          () => securityUtils.readSVGFileSafe(path.join(allowedDir, 'in.svg')),
+          /outside allowed directories/
+        );
+      });
+
+      it('skips the directory check when allowedDirs is null (trusted mode)', () => {
+        const content = securityUtils.readSVGFileSafe(path.join(otherDir, 'out.svg'), {
+          allowedDirs: null
+        });
+        assert.strictEqual(content, validSVG);
+      });
+    });
   });
 
   describe('sanitizeSVGContent', () => {

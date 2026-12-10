@@ -309,54 +309,72 @@ describe('Security Flags Integration Tests', () => {
       expect(errorOutput).toMatch(/outside allowed directories|not allowed|security/i);
     });
 
-    // KNOWN BUG: sbb-compare reads SVG inputs with readSVGFileSafe(), which
-    // validates the path again against the CWD only, so --allow-paths never takes
-    // effect. It was hidden while errors exited 1, the same code as "files
-    // differ" (TRDD-D4UTV1G9). When the bug is fixed, expect status 0 or 1 here.
-    it('--allow-paths accepts comma-separated directories (KNOWN BUG: still rejected)', () => {
+    // WHY --no-html and --out-diff inside the temp dir: a successful compare writes
+    // a diff PNG (and an HTML report); keep both out of the repo working tree.
+    // TRDD-BUF8WL6K: these files were rejected before because readSVGFileSafe()
+    // re-validated against the CWD only, ignoring --allow-paths.
+    it('--allow-paths accepts comma-separated directories', () => {
       /** Test that --allow-paths flag allows specified directories */
       // WHY: Resolve symlinks because macOS /tmp -> /private/tmp
       const resolvedOutsideDir = fs.realpathSync(outsideDir);
 
       const result = spawnSync(
         'node',
-        [CLI_COMPARE, outsideSvg1, outsideSvg2, '--json', '--allow-paths', resolvedOutsideDir],
+        [
+          CLI_COMPARE,
+          outsideSvg1,
+          outsideSvg2,
+          '--json',
+          '--no-html',
+          '--out-diff',
+          path.join(resolvedOutsideDir, 'diff.png'),
+          '--allow-paths',
+          resolvedOutsideDir
+        ],
         {
           encoding: 'utf8',
           timeout: 120000 // sbb-compare is slow due to browser rendering
         }
       );
 
-      // Pins the known bug: any other outcome, including the fix, fails this test
+      // The two SVGs differ (blue rect vs red circle): exit 1 means compared, files differ
       const errorOutput = (result.stderr || '') + (result.stdout || '');
-      expect(result.status).toBe(2);
-      expect(errorOutput).toMatch(/File path outside allowed directories/);
+      expect(errorOutput).not.toMatch(/outside allowed directories/);
+      expect(result.status).toBe(1);
     });
 
-    it('--trusted-mode flag is accepted (KNOWN BUG: does not disable restrictions)', () => {
-      /**
-       * Test that --trusted-mode flag is parsed and accepted.
-       *
-       * KNOWN BUG: sbb-compare.cjs sets MODULE_ALLOWED_DIRS = ['/'] instead of
-       * using MODULE_TRUSTED_MODE = true like sbb-svg2png.cjs. This causes
-       * getAllowedDirs() to return ['/'] instead of null, which doesn't properly
-       * skip the directory check in validateFilePath().
-       *
-       * This test verifies the flag is accepted (no "unknown option" error).
-       * Use --allow-paths as workaround until the bug is fixed.
-       */
-      const result = spawnSync('node', [CLI_COMPARE, '--help'], {
-        encoding: 'utf8',
-        timeout: 10000
-      });
+    // TRDD-BUF8WL6K: --trusted-mode makes getAllowedDirs() return null, which
+    // validateFilePath() accepted but readSVGFileSafe() ignored (CWD-only re-check).
+    // The old version of this test only checked --help, so it could not see that.
+    it('--trusted-mode allows files outside CWD', () => {
+      const resolvedOutsideDir = fs.realpathSync(outsideDir);
 
-      // Verify --trusted-mode is documented (means flag is accepted)
-      expect(result.stdout).toContain('--trusted-mode');
-      expect(result.stdout.toLowerCase()).toContain('trust');
+      const result = spawnSync(
+        'node',
+        [
+          CLI_COMPARE,
+          outsideSvg1,
+          outsideSvg2,
+          '--json',
+          '--no-html',
+          '--out-diff',
+          path.join(resolvedOutsideDir, 'diff.png'),
+          '--trusted-mode'
+        ],
+        {
+          encoding: 'utf8',
+          timeout: 120000
+        }
+      );
+
+      // The two SVGs differ (blue rect vs red circle): exit 1 means compared, files differ
+      const errorOutput = (result.stderr || '') + (result.stdout || '');
+      expect(errorOutput).not.toMatch(/outside allowed directories/);
+      expect(result.status).toBe(1);
     });
 
-    // KNOWN BUG, same cause as the --allow-paths test above.
-    it('--allow-paths with multiple comma-separated paths (KNOWN BUG: still rejected)', () => {
+    // TRDD-BUF8WL6K: same cause as the --allow-paths test above.
+    it('--allow-paths with multiple comma-separated paths', () => {
       /** Test that multiple paths can be specified */
       // Create second outside directory
       const secondDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sbb_second_dir_'));
@@ -375,6 +393,9 @@ describe('Security Flags Integration Tests', () => {
             outsideSvg1,
             secondSvg,
             '--json',
+            '--no-html',
+            '--out-diff',
+            path.join(resolvedOutsideDir, 'diff.png'),
             '--allow-paths',
             `${resolvedOutsideDir},${resolvedSecondDir}`
           ],
@@ -384,12 +405,51 @@ describe('Security Flags Integration Tests', () => {
           }
         );
 
-        // Pins the known bug (see the --allow-paths test above)
+        // Both inputs are MINIMAL_SVG: exit 0 means compared, files identical
         const errorOutput = (result.stderr || '') + (result.stdout || '');
-        expect(result.status).toBe(2);
-        expect(errorOutput).toMatch(/File path outside allowed directories/);
+        expect(errorOutput).not.toMatch(/outside allowed directories/);
+        expect(result.status).toBe(0);
       } finally {
         // Cleanup second dir
+        if (fs.existsSync(secondDir)) {
+          fs.rmSync(secondDir, { recursive: true, force: true });
+        }
+      }
+    });
+
+    // SECURITY (TRDD-BUF8WL6K): --allow-paths widens access only to the listed
+    // directories; a file outside both the CWD and every allowed dir stays rejected.
+    it('--allow-paths still rejects a file outside every allowed directory', () => {
+      const secondDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sbb_not_allowed_dir_'));
+      const secondSvg = path.join(secondDir, 'second.svg');
+      fs.writeFileSync(secondSvg, MINIMAL_SVG);
+
+      try {
+        const resolvedOutsideDir = fs.realpathSync(outsideDir);
+
+        const result = spawnSync(
+          'node',
+          [
+            CLI_COMPARE,
+            outsideSvg1,
+            secondSvg,
+            '--json',
+            '--no-html',
+            '--out-diff',
+            path.join(resolvedOutsideDir, 'diff.png'),
+            '--allow-paths',
+            resolvedOutsideDir
+          ],
+          {
+            encoding: 'utf8',
+            timeout: 120000
+          }
+        );
+
+        const errorOutput = (result.stderr || '') + (result.stdout || '');
+        expect(errorOutput).toMatch(/File path outside allowed directories/);
+        expect(result.status).toBe(2);
+      } finally {
         if (fs.existsSync(secondDir)) {
           fs.rmSync(secondDir, { recursive: true, force: true });
         }

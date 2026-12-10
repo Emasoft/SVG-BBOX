@@ -700,7 +700,10 @@ async function analyzeSvg(svgPath, browser) {
     requiredExtensions: ['.svg'],
     mustExist: true
   });
-  const svgContent = readSVGFileSafe(safePath);
+  // WHY pass allowedDirs (TRDD-BUF8WL6K): readSVGFileSafe re-validates the path; without
+  // the same dirs it falls back to CWD only and rejects files --allow-paths permitted.
+  // getAllowedDirs() returns null in --trusted-mode, which skips the check on purpose.
+  const svgContent = readSVGFileSafe(safePath, { allowedDirs: getAllowedDirs() });
   const sanitizedSvg = sanitizeSVGContent(svgContent);
 
   const page = await browser.newPage();
@@ -798,7 +801,7 @@ async function getObjectBBox(svgPath, objectId, browser) {
     requiredExtensions: ['.svg'],
     mustExist: true
   });
-  const svgContent = readSVGFileSafe(safePath);
+  const svgContent = readSVGFileSafe(safePath, { allowedDirs: getAllowedDirs() });
   const sanitizedSvg = sanitizeSVGContent(svgContent);
 
   const page = await browser.newPage();
@@ -1216,7 +1219,7 @@ async function maybeApplyFbfPin({ side, filePath, fileType, perSideFrame, global
     requiredExtensions: ['.svg'],
     mustExist: true
   });
-  const content = readSVGFileSafe(safePath);
+  const content = readSVGFileSafe(safePath, { allowedDirs: getAllowedDirs() });
   const desc = describeFbf(content);
 
   if (!desc.isFbf) {
@@ -1472,7 +1475,7 @@ async function renderSvgToPng(svgPath, outputPath, width, height, browser) {
     mustExist: true,
     allowedDirs: getAllowedDirs()
   });
-  const svgContent = readSVGFileSafe(safePath);
+  const svgContent = readSVGFileSafe(safePath, { allowedDirs: getAllowedDirs() });
   const sanitizedSvg = sanitizeSVGContent(svgContent);
 
   // SECURITY: Validate output path (no allowedDirs - output can go anywhere user specifies)
@@ -1677,8 +1680,8 @@ async function generateHtmlReport(
     mustExist: true,
     allowedDirs: getAllowedDirs()
   });
-  const svg1Content = readSVGFileSafe(safeSvg1Path);
-  const svg2Content = readSVGFileSafe(safeSvg2Path);
+  const svg1Content = readSVGFileSafe(safeSvg1Path, { allowedDirs: getAllowedDirs() });
+  const svg2Content = readSVGFileSafe(safeSvg2Path, { allowedDirs: getAllowedDirs() });
 
   // SECURITY: Sanitize SVG content (for embedding in HTML)
   const sanitizedSvg1 = sanitizeSVGContent(svg1Content);
