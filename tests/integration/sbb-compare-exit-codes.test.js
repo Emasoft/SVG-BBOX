@@ -24,6 +24,7 @@ describe('sbb-compare exit codes', () => {
     fs.writeFileSync(path.join(dir, 'a.svg'), svg('blue'));
     fs.writeFileSync(path.join(dir, 'same.svg'), svg('blue'));
     fs.writeFileSync(path.join(dir, 'other.svg'), svg('red'));
+    fs.writeFileSync(path.join(dir, 'pipe.txt'), 'a.svg|same.svg\n');
   });
 
   afterAll(() => {
@@ -42,12 +43,18 @@ describe('sbb-compare exit codes', () => {
   it.each([
     ['a missing input file', ['a.svg', 'nope.svg']],
     ['an unknown flag', ['a.svg', 'same.svg', '--no-such-flag']],
-    ['a flag without its value', ['a.svg', 'same.svg', '--out-diff']],
     ['a bad --fbf-frame', ['a.svg', 'same.svg', '--fbf-frame', 'abc']],
-    ['a missing --batch file', ['--batch', 'nope.txt']]
+    ['a missing --batch file', ['--batch', 'nope.txt']],
+    ['an invalid --batch file', ['--batch', 'pipe.txt']]
   ])('exits 2 on %s', (_name, args) => {
     const result = run(args);
     expect({ status: result.status, stderr: result.stderr }).toMatchObject({ status: 2 });
+  });
+
+  it('exits 2 and names the flag when its value is missing', () => {
+    const result = run(['a.svg', 'same.svg', '--out-diff']);
+    expect(result.stderr).toContain('Missing value for flag: --out-diff');
+    expect(result.status).toBe(2);
   });
 
   it('exits 0 for identical images', () => {
