@@ -1,10 +1,10 @@
 ---
 trdd-id: BUF8WL6K
 title: sbb-compare allow-paths flag rejects SVG files outside the working directory
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T17:06:16+0100
-updated: 2026-12-10T17:13:42+0100
+updated: 2026-12-10T23:15:19+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix

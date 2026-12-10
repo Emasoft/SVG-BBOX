@@ -4,7 +4,7 @@ title: Fix documentation that does not match the code
 column: todo
 status: tasked
 created: 2026-12-10T10:21:01+0100
-updated: 2026-12-10T10:33:58+0100
+updated: 2026-12-10T23:15:02+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: docs
@@ -32,3 +32,7 @@ Verify each before editing: README svg-bbox install-browsers subcommand does not
 ## Approval log
 
 - 2026-12-10T10:21:01+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+- 2026-12-10 release.sh documentation audit (node scripts/docs-audit.cjs, not blocking): 6 CDN-path FAILs in README.md and INSTALL.md naming files with a trailing ')' (possibly the checker's parsing, unverified), 1 FAIL 'Could not find exports in SvgVisualBBox.js', and API.md documents a non-existent 'animate' option.

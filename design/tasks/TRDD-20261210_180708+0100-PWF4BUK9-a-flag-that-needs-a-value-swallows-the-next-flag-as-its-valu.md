@@ -1,10 +1,10 @@
 ---
 trdd-id: PWF4BUK9
 title: A flag that needs a value swallows the next flag as its value
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T18:07:08+0100
-updated: 2026-12-10T18:16:03+0100
+updated: 2026-12-10T23:15:19+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
