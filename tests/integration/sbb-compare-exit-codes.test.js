@@ -44,11 +44,16 @@ describe('sbb-compare exit codes', () => {
     ['a missing input file', ['a.svg', 'nope.svg']],
     ['an unknown flag', ['a.svg', 'same.svg', '--no-such-flag']],
     ['a bad --fbf-frame', ['a.svg', 'same.svg', '--fbf-frame', 'abc']],
-    ['a missing --batch file', ['--batch', 'nope.txt']],
-    ['an invalid --batch file', ['--batch', 'pipe.txt']]
+    ['a missing --batch file', ['--batch', 'nope.txt']]
   ])('exits 2 on %s', (_name, args) => {
     const result = run(args);
     expect({ status: result.status, stderr: result.stderr }).toMatchObject({ status: 2 });
+  });
+
+  it('exits 2 on a --batch line without a tab and says why', () => {
+    const result = run(['--batch', 'pipe.txt']);
+    expect(result.stderr).toContain('Invalid batch file format');
+    expect(result.status).toBe(2);
   });
 
   it('exits 2 and names the flag when its value is missing', () => {
