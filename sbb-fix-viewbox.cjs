@@ -660,6 +660,38 @@ ${sanitizedSvg}
 
       let newWidth = widthAttr;
       let newHeight = heightAttr;
+      // WHY (issue #10, TRDD-F8FJ8X9A): derive a missing dimension from the present one WITHOUT
+      // parseFloat-ing it as pixels. parseFloat("100%") is 100 and parseFloat("10mm") is 10, so
+      // width="100%" used to gain a fixed height="50", which breaks the responsive scaling a browser
+      // gives a percentage SVG (it sizes the missing side from the viewBox aspect ratio).
+      // - percentage → null: the missing dimension stays absent. A width % refers to the container
+      //   width and a height % to the container height, so no ratio maps one onto the other.
+      // - a known CSS length unit (mm, cm, in, pt, pc, q, em, ex, rem, ch, vw, vh, vmin, vmax) → the
+      //   result keeps that unit: the aspect ratio is dimensionless, so 10mm at 2:1 is 5mm, and no
+      //   unit-to-pixel table is needed.
+      // - unitless or px → a unitless number, as before.
+      // - not a parseable positive length, or an unknown unit (e.g. "10foo") → the previous
+      //   viewBox-size fallback, never a copied invalid suffix.
+      /**
+       * @param {string} present - value of the dimension attribute that is present
+       * @param {(value: number) => number} scale - maps the present value to the missing one
+       *   (h * vbAspect or w / vbAspect, the same arithmetic as before, so results are unchanged)
+       * @param {number} fallback - value used when `present` is not a parseable positive length
+       * @returns {string | null} the missing dimension, or null to leave it absent
+       */
+      const deriveMissingDimension = (present, scale, fallback) => {
+        if (present.includes('%')) {
+          return null;
+        }
+        const match = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(present);
+        const value = match && match[1] !== undefined ? parseFloat(match[1]) : NaN;
+        const unit = match ? (match[2] ?? '').toLowerCase() : '';
+        const knownUnit = /^(|px|mm|cm|in|pt|pc|q|em|ex|rem|ch|vw|vh|vmin|vmax)$/.test(unit);
+        if (!match || !knownUnit || !isFinite(value) || value <= 0 || !(vbAspect > 0)) {
+          return String(fallback);
+        }
+        return String(scale(value)) + (unit === 'px' ? '' : unit);
+      };
 
       if (forceRegenerate) {
         // Force mode: PRESERVE percentage dimensions, REGENERATE fixed pixel dimensions
@@ -674,21 +706,11 @@ ${sanitizedSvg}
           // PRESERVE percentage dimensions - they define scaling behavior
           newWidth = originalWidth;
           newHeight = originalHeight;
-          // Derive missing dimension from percentage if needed
+          // Missing dimension: derived only from a non-percentage value, else left absent (#10)
           if (newWidth === null && newHeight !== null) {
-            const h = parseFloat(newHeight);
-            if (isFinite(h) && h > 0 && vbAspect > 0) {
-              newWidth = String(h * vbAspect);
-            } else {
-              newWidth = String(vb.width || 1000);
-            }
+            newWidth = deriveMissingDimension(newHeight, (h) => h * vbAspect, vb.width || 1000);
           } else if (newWidth !== null && newHeight === null) {
-            const w = parseFloat(newWidth);
-            if (isFinite(w) && w > 0 && vbAspect > 0) {
-              newHeight = String(w / vbAspect);
-            } else {
-              newHeight = String(vb.height || 1000);
-            }
+            newHeight = deriveMissingDimension(newWidth, (w) => w / vbAspect, vb.height || 1000);
           }
         } else {
           // REGENERATE fixed pixel dimensions from viewBox
@@ -700,21 +722,11 @@ ${sanitizedSvg}
         newWidth = String(vb.width);
         newHeight = String(vb.height);
       } else if (!hasWidth && hasHeight) {
-        // height given, width missing → derive width from aspect ratio
-        const h = parseFloat(heightAttr);
-        if (isFinite(h) && h > 0 && vbAspect > 0) {
-          newWidth = String(h * vbAspect);
-        } else {
-          newWidth = String(vb.width || 1000);
-        }
+        // height given, width missing → derive width from aspect ratio (absent if height is a %)
+        newWidth = deriveMissingDimension(heightAttr || '', (h) => h * vbAspect, vb.width || 1000);
       } else if (hasWidth && !hasHeight) {
-        // width given, height missing → derive height from aspect ratio
-        const w = parseFloat(widthAttr);
-        if (isFinite(w) && w > 0 && vbAspect > 0) {
-          newHeight = String(w / vbAspect);
-        } else {
-          newHeight = String(vb.height || 1000);
-        }
+        // width given, height missing → derive height from aspect ratio (absent if width is a %)
+        newHeight = deriveMissingDimension(widthAttr || '', (w) => w / vbAspect, vb.height || 1000);
       } else {
         // both width and height exist: keep as-is (unless forcing)
       }

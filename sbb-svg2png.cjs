@@ -60,6 +60,8 @@
  */
 
 const fs = require('fs');
+// WHY: random suffix for the temporary PNG of a .jpg/.jpeg output (issue #12)
+const crypto = require('crypto');
 const path = require('path');
 // WHY: sharp is used for PNG-to-JPEG conversion with 100% quality
 const sharp = require('sharp');
@@ -1386,62 +1388,108 @@ ${sanitizedSvg}
       requiredExtensions: ['.png', '.jpg', '.jpeg']
     });
 
-    // Screenshot exactly the viewport area
-    await page.screenshot({
-      path: safeOutPath,
-      type: 'png',
-      fullPage: false,
-      omitBackground: isTransparentBg,
-      clip: {
-        x: 0,
-        y: 0,
-        width: measure.pixelWidth,
-        height: measure.pixelHeight
+    // WHY (issue #12, TRDD-NVV8R1VE): the screenshot is always PNG data. For a .jpg/.jpeg output,
+    // writing the screenshot to the output path itself made sharp read and write the same file
+    // ("Cannot use same file for input and output"), left PNG bytes in the .jpg, and
+    // --delete-png-after would then have deleted the JPEG. So for a JPEG output the PNG goes to a
+    // unique temporary file next to it, reserved with an exclusive create (never overwrites an
+    // existing user file), and that temporary file is always removed afterwards.
+    const outputIsJpeg = outputExt === '.jpg' || outputExt === '.jpeg';
+    /** @type {string | null} */
+    let tempPngPath = null;
+    if (opts.jpg && outputIsJpeg) {
+      const outDir = path.dirname(safeOutPath);
+      const stem = path.basename(safeOutPath, path.extname(safeOutPath));
+      for (let attempt = 0; attempt < 10 && tempPngPath === null; attempt++) {
+        const rand = crypto.randomBytes(6).toString('hex');
+        const candidate = path.join(outDir, `${stem}.sbb-svg2png-tmp-${process.pid}-${rand}.png`);
+        try {
+          // WHY 'wx': fails with EEXIST when the name is taken, so an existing file is never touched
+          fs.closeSync(fs.openSync(candidate, 'wx'));
+          tempPngPath = candidate;
+        } catch (err) {
+          const fsErr = /** @type {NodeJS.ErrnoException} */ (err);
+          if (fsErr.code !== 'EEXIST') {
+            throw err;
+          }
+        }
       }
-    });
-
-    // WHY: Essential output - always show output file path (even in quiet mode for scripting)
-    if (MODULE_QUIET_MODE) {
-      // Quiet mode: only output file path (for scripting)
-      console.log(safeOutPath);
-    } else {
-      printSuccess(`Rendered: ${safeOutPath}`);
+      if (tempPngPath === null) {
+        throw new Error(`Could not create a temporary PNG file next to ${safeOutPath}`);
+      }
     }
-    // WHY: Verbose output - detailed progress info
-    if (MODULE_VERBOSE_MODE && !MODULE_QUIET_MODE) {
-      printInfo(`mode: ${measure.mode}`);
-      printInfo(`viewBox: ${measure.viewBox}`);
-      console.log('  bbox (original target):', measure.targetBBox);
-      console.log('  bbox (with margin):', measure.expandedBBox);
-      printInfo(`size: ${measure.pixelWidth}×${measure.pixelHeight}px`);
-      console.log(`  background: ${opts.background}`);
-      console.log(`  margin (user units): ${opts.margin}`);
-    }
+    // PNG screenshot target: the output itself, or the temporary file for a JPEG output
+    const pngPath = tempPngPath ?? safeOutPath;
 
-    // WHY: Convert PNG to JPEG at 100% quality if --jpg option is specified
-    if (opts.jpg) {
-      // Derive JPEG path from PNG path (replace .png extension with .jpg)
-      const jpgPath = safeOutPath.replace(/\.png$/i, '.jpg');
-
-      // WHY: Using sharp for high-quality PNG-to-JPEG conversion
-      // Quality 100 = maximum quality, minimal compression artifacts
-      await sharp(safeOutPath).jpeg({ quality: 100 }).toFile(jpgPath);
+    try {
+      // Screenshot exactly the viewport area
+      await page.screenshot({
+        path: pngPath,
+        type: 'png',
+        fullPage: false,
+        omitBackground: isTransparentBg,
+        clip: {
+          x: 0,
+          y: 0,
+          width: measure.pixelWidth,
+          height: measure.pixelHeight
+        }
+      });
 
       // WHY: Essential output - always show output file path (even in quiet mode for scripting)
-      if (MODULE_QUIET_MODE) {
-        // Quiet mode: only output file path (for scripting)
-        console.log(jpgPath);
-      } else {
-        printSuccess(`Converted to JPEG: ${jpgPath}`);
+      // WHY !tempPngPath: the temporary PNG is an implementation detail and is deleted below;
+      // for a JPEG output only the JPEG path (printed after conversion) is reported
+      if (!tempPngPath) {
+        if (MODULE_QUIET_MODE) {
+          // Quiet mode: only output file path (for scripting)
+          console.log(pngPath);
+        } else {
+          printSuccess(`Rendered: ${pngPath}`);
+        }
+      }
+      // WHY: Verbose output - detailed progress info
+      if (MODULE_VERBOSE_MODE && !MODULE_QUIET_MODE) {
+        printInfo(`mode: ${measure.mode}`);
+        printInfo(`viewBox: ${measure.viewBox}`);
+        console.log('  bbox (original target):', measure.targetBBox);
+        console.log('  bbox (with margin):', measure.expandedBBox);
+        printInfo(`size: ${measure.pixelWidth}×${measure.pixelHeight}px`);
+        console.log(`  background: ${opts.background}`);
+        console.log(`  margin (user units): ${opts.margin}`);
       }
 
-      // WHY: Delete PNG after successful JPEG creation if --delete-png-after is specified
-      if (opts.deletePngAfter) {
-        fs.unlinkSync(safeOutPath);
-        // WHY: Verbose output - show deletion info
-        if (MODULE_VERBOSE_MODE && !MODULE_QUIET_MODE) {
-          printInfo(`Deleted PNG: ${safeOutPath}`);
+      // WHY: Convert PNG to JPEG at 100% quality if --jpg option is specified
+      if (opts.jpg) {
+        // JPEG path: a .jpg/.jpeg output IS the JPEG; a .png output gets a sibling .jpg
+        const jpgPath = tempPngPath ? safeOutPath : safeOutPath.replace(/\.png$/i, '.jpg');
+
+        // WHY: Using sharp for high-quality PNG-to-JPEG conversion
+        // Quality 100 = maximum quality, minimal compression artifacts
+        await sharp(pngPath).jpeg({ quality: 100 }).toFile(jpgPath);
+
+        // WHY: Essential output - always show output file path (even in quiet mode for scripting)
+        if (MODULE_QUIET_MODE) {
+          // Quiet mode: only output file path (for scripting)
+          console.log(jpgPath);
+        } else {
+          printSuccess(`Converted to JPEG: ${jpgPath}`);
         }
+
+        // WHY: Delete PNG after successful JPEG creation if --delete-png-after is specified
+        // WHY !tempPngPath: with a JPEG output there is no user-visible PNG; the temporary one is
+        // removed in the finally below, and the JPEG output must never be deleted
+        if (opts.deletePngAfter && !tempPngPath) {
+          fs.unlinkSync(pngPath);
+          // WHY: Verbose output - show deletion info
+          if (MODULE_VERBOSE_MODE && !MODULE_QUIET_MODE) {
+            printInfo(`Deleted PNG: ${pngPath}`);
+          }
+        }
+      }
+    } finally {
+      // WHY: never leave the temporary PNG behind, also when rendering or conversion failed
+      if (tempPngPath) {
+        fs.rmSync(tempPngPath, { force: true });
       }
     }
 
