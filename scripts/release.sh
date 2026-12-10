@@ -7459,6 +7459,12 @@ main() {
     # VERSION BUMP (Now safe to modify files)
     # ══════════════════════════════════════════════════════════════════
 
+    # WHY set here: bump_version/set_version run inside $(...), so the
+    # VERSION_BUMPED=true they set is lost with the subshell, and an interrupt
+    # after the bump would leave it in the tree. The tree is already verified
+    # clean (check_clean_working_dir), so restoring discards only the bump.
+    VERSION_BUMPED=true
+
     # Bump version using npm
     case $VERSION_ARG in
         patch|minor|major)
