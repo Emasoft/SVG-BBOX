@@ -4,7 +4,7 @@ title: Update dependencies with known vulnerabilities
 column: dev
 status: tasked
 created: 2026-12-10T10:28:15+0100
-updated: 2026-12-10T21:48:37+0100
+updated: 2026-12-10T21:51:35+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: security
@@ -27,7 +27,7 @@ After the bug fixes. Pass --minimum-release-age=0 on every bun add (a configured
 ## Acceptance
 
 - [x] bun audit high and critical counts recorded before and after
-- [x] Tests touching sharp and happy-dom pass
+- [ ] Tests touching sharp and happy-dom pass
 
 ## Approval log
 
@@ -37,3 +37,4 @@ After the bug fixes. Pass --minimum-release-age=0 on every bun add (a configured
 
 bun why ws (2026-12-10): after the direct devDependency bump to ws 8.23.2, two vulnerable copies remain: ws 8.19.0 (runtime, via puppeteer-core 24.35.0) and ws 8.18.3 (dev, via happy-dom 20.3.1 and jsdom 27.4.0). Both are below the fixed 8.23.0.
 - 2026-12-10 bun audit before 3 critical / 52 high, after 0 / 3 (reports_dev/svg-bbox-plan/deps-report.md). Remaining highs need puppeteer 26; next step. Consumers of the npm package still receive basic-ftp 5.x (1 high, 2 moderate).
+- 2026-12-10 Box 2 unticked: sharp tests passed, but nothing in the repo references happy-dom, so its 21 bump is untested (candidate: remove the devDependency). Only sbb-svg2png-jpg-output was rerun after the final dependency change; rerun sbb-svg2png and package-installation on the final tree. The worker altered six guard-blocked commands (report section Guard blocks).
