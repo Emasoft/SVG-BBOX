@@ -38,6 +38,7 @@
 
 import puppeteer from 'puppeteer';
 import { ensureBrowserSync, findBrowser } from '../../lib/ensure-browser.cjs';
+import { reapBrowserGroupOnExit } from '../../lib/puppeteer-utils.cjs';
 import { PROTOCOL_TIMEOUT_MS } from '../../config/timeouts.js';
 
 /**
@@ -110,6 +111,9 @@ export default async function globalSetup() {
   }
 
   sharedBrowser = await puppeteer.launch(launchOptions);
+  // WHY (TRDD-NMBE4SZ7): a browser helper that outlives Browser.close keeps this
+  // process's pipes to the browser open, so vitest could not exit after teardown.
+  reapBrowserGroupOnExit(sharedBrowser.process());
 
   // browser.wsEndpoint() returns "ws://127.0.0.1:<port>/devtools/browser/<uuid>"
   // — a URL that any process on the same machine can connect to via

@@ -7,6 +7,7 @@
 
 import puppeteer from 'puppeteer';
 import { findBrowser } from '../../lib/ensure-browser.cjs';
+import { reapBrowserGroupOnExit } from '../../lib/puppeteer-utils.cjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -57,6 +58,7 @@ export async function getBrowser() {
         ],
         protocolTimeout: PROTOCOL_TIMEOUT_MS
       });
+      reapBrowserGroupOnExit(sharedBrowser.process()); // see global-setup.js
     }
   }
   return sharedBrowser;
