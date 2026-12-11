@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T11:11:00+0100
+updated: 2026-12-11T11:23:52+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -64,6 +64,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - Correction: fault 6 was NOT fixed by c04b05a, five log_debug calls remained. Fixed in 66e2ccc; a search of release.sh for log_debug now finds nothing. Also since then: the second npm check (in main) was run alone with stubs for a free version, a published one and a dead registry, and the summary lines with tests on and off. Still never run inside a real release.
 - Before publishing, in the throwaway clone: run both npm checks against a dead registry inside a real release run (so far only as cut-out blocks, the first with a stubbed portable_timeout), and run update_changelog with a git-cliff stub that exits 1 (fault 15; the three warnings on that path were never executed).
 - Small fixes landed (report reports_dev/svg-bbox-plan/small-fixes-report.md). Build passes, minified file unchanged. Box 8: the backend line is done, the flag-versus-docs check is not. Box 10: confirm in the full run that no new *_diff.png appears; sbb-compare also still writes comparison HTML into the working directory by default. With ENABLE_VIEWBOX_ACCURACY_TEST=1 two viewbox tests fail (sbb-compare exits 1, images differ), believed older than this change, not proven.
+- The two viewbox-regeneration-accuracy failures are older than this work: a run on a clone of tag v1.3.1 on 2026-12-11 fails the same two tests with the same assertion (sbb-compare status 1 instead of 0), 7 others pass. That run used today's node_modules. The tests are skipped unless ENABLE_VIEWBOX_ACCURACY_TEST is set; whether the difference they report is a product bug or a wrong expectation is not known.
 
 ## release.sh faults
 
