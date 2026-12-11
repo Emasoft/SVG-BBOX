@@ -43,9 +43,6 @@ export default defineConfig({
     // This prevents infinite hangs when browser.close() gets stuck
     teardownTimeout: 30000, // 30 seconds max for cleanup
 
-    // Note: Shutdown timeout is handled by globalTeardown with a 5-second force exit timer
-    // See tests/helpers/global-teardown.js
-
     // Globals
     globals: true,
 
@@ -145,22 +142,20 @@ export default defineConfig({
       shuffle: false
     },
 
-    // Global setup/teardown for shared Chromium lifecycle.
+    // Global setup and teardown for the shared Chromium.
     // - globalSetup launches ONE Chromium for the whole test run, exports
-    //   its WebSocket endpoint via $SBB_BROWSER_WS, and tears it down at
-    //   the end. All CLI subprocesses and test helpers connect to this
-    //   shared instance. See tests/helpers/global-setup.js for cross-platform
-    //   notes (macOS, Linux, Windows handling).
-    // - globalTeardown is the safety net: kills any orphan Chromium
-    //   processes left if globalSetup's teardown failed (e.g., on crash).
+    //   its WebSocket endpoint via $SBB_BROWSER_WS, and returns the teardown
+    //   function that closes it at the end (vitest runs a function returned by
+    //   globalSetup as its teardown). All CLI subprocesses and test helpers
+    //   connect to this shared instance. See tests/helpers/global-setup.js for
+    //   cross-platform notes (macOS, Linux, Windows handling).
+    // WHY no globalTeardown key (TRDD-HYW6HHP5): vitest has no such option, so
+    // tests/helpers/global-teardown.js never ran. It is not wired back in: its
+    // pkill -f 'chrome.*--headless' killed every headless Chrome on the machine,
+    // not only the ones this run started. The teardown returned by globalSetup
+    // closes this run's browser, and reapBrowserGroupOnExit kills its helpers.
     globalSetup: './tests/helpers/global-setup.js',
-    // @ts-ignore - globalTeardown is a valid Vitest option but types may be incomplete
-    globalTeardown: './tests/helpers/global-teardown.js',
 
-    // Detect and report open handles that prevent exit
-    // This helps debug hanging tests
-    // Note: dangerouslyIgnoreUnhandledErrors not recommended for production
-    // but we have proper cleanup in globalTeardown
     passWithNoTests: true
   }
 });

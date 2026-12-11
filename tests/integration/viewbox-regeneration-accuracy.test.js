@@ -97,11 +97,23 @@ describe('ViewBox Regeneration Accuracy (Critical Bug Discovery)', () => {
       });
 
       testIfEnabled('should show 0% difference between original and duplicate', () => {
-        const result = spawnSync('node', ['sbb-compare.cjs', originalPath, duplicatePath], {
-          cwd: process.cwd(),
-          encoding: 'utf8',
-          timeout: CLI_EXEC_TIMEOUT
-        });
+        // WHY --out-diff into tempDir (TRDD-HYW6HHP5): without it sbb-compare writes
+        // <a>_vs_<b>_diff.png into its cwd, the repo root, and the file stays there.
+        const result = spawnSync(
+          'node',
+          [
+            'sbb-compare.cjs',
+            originalPath,
+            duplicatePath,
+            '--out-diff',
+            path.join(tempDir, `${svg.name}_duplicate_diff.png`)
+          ],
+          {
+            cwd: process.cwd(),
+            encoding: 'utf8',
+            timeout: CLI_EXEC_TIMEOUT
+          }
+        );
 
         expect(result.status).toBe(0);
 
@@ -142,7 +154,15 @@ describe('ViewBox Regeneration Accuracy (Critical Bug Discovery)', () => {
           // 'nominal' mode uses the same fixed dimensions for both SVGs.
           const result = spawnSync(
             'node',
-            ['sbb-compare.cjs', originalPath, regeneratedPath, '--resolution', 'nominal'],
+            [
+              'sbb-compare.cjs',
+              originalPath,
+              regeneratedPath,
+              '--resolution',
+              'nominal',
+              '--out-diff',
+              path.join(tempDir, `${svg.name}_regenerated_diff.png`)
+            ],
             {
               cwd: process.cwd(),
               encoding: 'utf8',

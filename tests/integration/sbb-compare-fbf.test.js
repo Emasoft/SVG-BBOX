@@ -45,6 +45,8 @@ let frame2Png;
 let frame1Svg;
 /** @type {string} */
 let frame2Svg;
+/** Numbers each diff image, so no two compares write the same file. */
+let diffCounter = 0;
 
 beforeAll(async () => {
   // One workspace for the whole suite — keeps test wall-clock down,
@@ -126,6 +128,9 @@ afterAll(async () => {
 async function runCompare(extraArgs) {
   /** @type {{ stdout: string, stderr: string }} */
   let captured;
+  // WHY --out-diff into workDir (TRDD-HYW6HHP5): without it sbb-compare writes
+  // <a>_vs_<b>_diff.png into its cwd, the repo root, and the file stays there.
+  diffCounter += 1;
   try {
     captured = await execFileAsync(
       'node',
@@ -134,6 +139,8 @@ async function runCompare(extraArgs) {
         ...extraArgs,
         '--json',
         '--no-html',
+        '--out-diff',
+        path.join(workDir, `diff-${diffCounter}.png`),
         '--allow-paths',
         `${path.dirname(FBF_FIXTURE)},${workDir}`
       ],

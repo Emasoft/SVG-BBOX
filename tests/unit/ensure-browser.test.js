@@ -716,6 +716,27 @@ describe('ensure-browser', () => {
       const result = ensureBrowser.getPuppeteerBrowserPath();
       expect(result === null || typeof result === 'string').toBe(true);
     });
+
+    // Regression (puppeteer 26 upgrade, TRDD-HYW6HHP5): puppeteer.executablePath()
+    // became async, so the old code passed a Promise on and always returned null.
+    // A fake browser at the computed cache path must now be found, by its path.
+    it('should find a browser in PUPPETEER_CACHE_DIR at PUPPETEER_CHROME_VERSION', async () => {
+      const { createRequire } = await import('module');
+      const req = createRequire(import.meta.url);
+      const { computeExecutablePath } = createRequire(req.resolve('puppeteer'))(
+        '@puppeteer/browsers'
+      );
+      const cacheDir = path.join(tmpRoot, 'puppeteer-cache');
+      const buildId = '999.0.0.0';
+      const expected = computeExecutablePath({ cacheDir, browser: 'chrome', buildId });
+      vi.stubEnv('PUPPETEER_CACHE_DIR', cacheDir);
+      vi.stubEnv('PUPPETEER_CHROME_VERSION', buildId);
+
+      expect(ensureBrowser.getPuppeteerBrowserPath()).toBeNull();
+
+      makeExecutable(expected);
+      expect(ensureBrowser.getPuppeteerBrowserPath()).toBe(expected);
+    });
   });
 });
 
@@ -791,7 +812,11 @@ describe('svg-bbox browsers command', () => {
       'PUPPETEER_EXECUTABLE_PATH',
       'CHROME_PATH',
       'CHROME_BIN',
-      'SVG_BBOX_BROWSER'
+      'SVG_BBOX_BROWSER',
+      // WHY: global-setup exports SBB_BROWSER_WS to every test, and it would
+      // change the backend line; each test sets the backend variables itself.
+      'SBB_BROWSER_WS',
+      'SVG_BBOX_BACKEND'
     ]) {
       delete env[name];
     }
@@ -836,6 +861,45 @@ describe('svg-bbox browsers command', () => {
     expect(result.stdout + result.stderr).toMatch(
       /Unknown SVG_BBOX_BROWSER "netscape"\. Valid ids: chrome/
     );
+  });
+
+  // TRDD-HYW6HHP5: the backend line follows launchOrConnect's precedence,
+  // SVG_BBOX_BACKEND, then SBB_BROWSER_WS, then puppeteer.
+  it.each([
+    [{}, 'Backend: puppeteer (default)'],
+    [
+      { SBB_BROWSER_WS: 'ws://127.0.0.1:1/devtools/browser/x' },
+      'Backend: puppeteer-attach (SBB_BROWSER_WS)'
+    ],
+    [
+      { SVG_BBOX_BACKEND: 'cdp', SBB_BROWSER_WS: 'ws://127.0.0.1:1/devtools/browser/x' },
+      'Backend: cdp (SVG_BBOX_BACKEND)'
+    ]
+  ])('should print the backend a run would use (%o)', async (extraEnv, line) => {
+    const result = await runBrowsers(extraEnv);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(line);
+  });
+
+  it('should resolve the auto backend from the detected browser', async () => {
+    const result = await runBrowsers({ SVG_BBOX_BACKEND: 'auto' });
+
+    expect(result.status).toBe(0);
+    // With a browser installed auto is puppeteer; cdp-attach needs none installed.
+    const want = /Would use: none/.test(result.stdout)
+      ? /auto -> (puppeteer|cdp-attach)/
+      : /auto -> puppeteer/;
+    expect(result.stdout).toMatch(/Backend: auto -> \S+ \(SVG_BBOX_BACKEND\)/);
+    expect(result.stdout).toMatch(want);
+  });
+
+  it('should still list browsers but exit 1 on an unknown SVG_BBOX_BACKEND id', async () => {
+    const result = await runBrowsers({ SVG_BBOX_BACKEND: 'bogus' });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('Installed browsers');
+    expect(result.stdout + result.stderr).toMatch(/Unknown backend "bogus"\. Valid ids: puppeteer/);
   });
 
   describe('probeDebuggableBrowser', () => {

@@ -24,7 +24,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 // WHY use shared browser: Prevents multiple Chrome instances when tests run in parallel.
-// The shared browser is managed by browser-test.js and cleaned up by global-teardown.js.
+// The shared browser is managed by browser-test.js; global-setup.js launches and closes it.
 import { getBrowser } from '../helpers/browser-test.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

@@ -67,7 +67,7 @@ export async function getBrowser() {
 /**
  * Close the shared browser instance.
  * In connect mode (test runs), this disconnects without killing the
- * shared Chromium — global-teardown.js owns its lifecycle.
+ * shared Chromium — global-setup.js owns its lifecycle.
  * In launch mode (one-off scripts), this fully closes the browser.
  *
  * @param {number} [timeout=10000] - Maximum time to wait for browser to close

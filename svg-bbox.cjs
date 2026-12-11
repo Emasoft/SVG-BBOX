@@ -21,6 +21,7 @@ const readline = require('readline');
 const { spawn } = require('child_process');
 const http = require('http');
 const { findBrowser, listBrowsers, getBrowserVersion } = require('./lib/ensure-browser.cjs');
+const { resolveBackend, resolveAuto } = require('./lib/browser-backend.cjs');
 
 // ANSI color codes for consistent styling
 const COLORS = {
@@ -377,11 +378,12 @@ function probeDebuggableBrowser(url, timeoutMs) {
 
 /**
  * 'svg-bbox browsers': list every installed Chromium-family browser with its
- * id, label, version, path and source, mark the one svg-bbox would use, and
- * report whether a debuggable browser answers on 127.0.0.1:9222.
+ * id, label, version, path and source, mark the one svg-bbox would use, report
+ * whether a debuggable browser answers on 127.0.0.1:9222, and print the backend
+ * a CLI run would use.
  * WHY findBrowser errors are caught: a bad SVG_BBOX_BROWSER must still let the
  * user see what is installed, since that list is what they need to fix it.
- * @returns {Promise<number>} Exit code (1 when the browser selection is invalid)
+ * @returns {Promise<number>} Exit code (1 when the browser or backend selection is invalid)
  */
 async function runBrowsersCommand() {
   /** @type {import('./lib/ensure-browser.cjs').BrowserInfo|null} */
@@ -427,7 +429,34 @@ async function runBrowsersCommand() {
       : 'Debuggable browser on 127.0.0.1:9222: none answering'
   );
 
-  return selectionError !== null ? 1 : 0;
+  // The backend a CLI run would use (TRDD-HYW6HHP5), with launchOrConnect's
+  // precedence: SVG_BBOX_BACKEND (also set by --backend), then SBB_BROWSER_WS,
+  // then puppeteer. WHY auto is resolved from the results above: resolveAuto picks
+  // cdp-attach only when no browser is found and 127.0.0.1:9222 answers.
+  /** @type {string|null} */
+  let backendError = null;
+  try {
+    const { backend, source } = resolveBackend();
+    const origin = { explicit: 'SVG_BBOX_BACKEND', legacy: 'SBB_BROWSER_WS', default: 'default' }[
+      source
+    ];
+    if (backend !== 'auto') {
+      console.log(`Backend: ${backend} (${origin})`);
+    } else if (selectionError !== null) {
+      console.log(`Backend: auto (${origin}), unresolved: the browser selection is invalid`);
+    } else {
+      const resolved = await resolveAuto({
+        hasBrowser: () => selected !== null,
+        probe: async () => debug !== null
+      });
+      console.log(`Backend: auto -> ${resolved} (${origin})`);
+    }
+  } catch (err) {
+    backendError = err instanceof Error ? err.message : String(err);
+    printError(backendError);
+  }
+
+  return selectionError !== null || backendError !== null ? 1 : 0;
 }
 
 /**

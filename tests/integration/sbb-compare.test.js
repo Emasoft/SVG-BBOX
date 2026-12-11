@@ -15,8 +15,9 @@ const execFilePromise = promisify(execFile);
 
 // WHY: Helper that handles exit code 1 (files differ) without throwing
 // sbb-compare exit codes: 0 = match, 1 = differ (success), 2 = error
-function runCommandWithExitCode(cmd, args) {
-  const result = spawnSync(cmd, args, { encoding: 'utf8' });
+// options are passed to spawnSync (for example cwd).
+function runCommandWithExitCode(cmd, args, options = {}) {
+  const result = spawnSync(cmd, args, { encoding: 'utf8', ...options });
   if (result.error) {
     throw result.error;
   }
@@ -815,13 +816,14 @@ describe('sbb-compare Additional CLI Options Tests', () => {
       const batchContent = `${svg1}\t${svg1}\n${svg2}\t${svg3}`;
       fs.writeFileSync(batchFilePath, batchContent);
 
-      const { stdout } = runCommandWithExitCode('node', [
-        COMPARER_PATH,
-        '--batch',
-        batchFilePath,
-        '--json',
-        '--trusted-mode'
-      ]);
+      // WHY cwd TEMP_DIR (TRDD-HYW6HHP5): batch mode names each pair's diff image
+      // <a>_vs_<b>_diff.png relative to its cwd, which was the repo root (a single
+      // --out-diff would be shared by every pair).
+      const { stdout } = runCommandWithExitCode(
+        'node',
+        [COMPARER_PATH, '--batch', batchFilePath, '--json', '--trusted-mode'],
+        { cwd: TEMP_DIR }
+      );
 
       const result = JSON.parse(stdout);
       // Batch mode returns an array of results
