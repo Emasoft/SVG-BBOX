@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T04:54:33+0100
+updated: 2026-12-11T05:51:20+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -28,11 +28,11 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 
 - [ ] Full suite and CI green
 - [ ] Readiness report saved under reports/svg-bbox/
-- [ ] Installed .git/hooks/pre-push audit step replaced with the bun audit step from scripts/hooks/pre-push
+- [x] Installed .git/hooks/pre-push audit step replaced with the bun audit step from scripts/hooks/pre-push
 - [ ] release.sh restores package.json and bun.lock when it fails after the version bump, shown by a run in a throwaway clone
 - [ ] release.sh bump, commit, tag and rollback paths exercised in a throwaway clone with no push to the real remote
 - [ ] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
-- [ ] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
+- [x] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
 - [ ] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
 - [ ] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
 - [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
@@ -54,3 +54,4 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - PIPELINE.md still names npm audit as the security step. Change it together with the pre-push hook audit step.
 - Correction to the closed card DIRSYN6U (archived, immutable): its search for the removed build scripts used a word boundary in the regex and returned nothing, so it proved nothing. Redone without it on 2026-12-11 for javascript, typescript, markdown, json and yaml: the names remain only in the build.js header (which says they were removed), in cards, and in gitignored docs_dev and reports_dev files. Shell files still to be searched.
 - Shell side of that search is done: scripts/release.sh, both tracked hooks and the installed pre-push hook have no hit.
+- 2026-12-11 release exercise (reports_dev/svg-bbox-plan/release-exercise-report.md): the restore fix is NOT applied. git_safety_guard blocked the worker's edit of scripts/release.sh; it was not reworded or retried and no one else may redo it without the user's decision. Runs (b) and (c) used the unfixed script with tests disabled by config; the tag push was not exercised. 14 release.sh problems are listed in the report, among them npm not-published checks that pass when the registry is unreachable, and a summary line claiming tests passed when they were skipped. Global core.hooksPath means .git/hooks/pre-push never runs on this machine, so the full suite before a push must be run by hand.
