@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T11:23:52+0100
+updated: 2026-12-11T11:37:03+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -37,6 +37,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [x] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
 - [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
 - [ ] Every item under release.sh faults is fixed, or recorded as accepted with the reason; faults 1, 3, 4, 5 and 7 fixed before publishing; item 12 rechecked against the tag order CLAUDE.md describes
+- [ ] The two viewbox-regeneration-accuracy failures (original versus regenerated viewBox renders differ; text_to_path goes from 1037 to 2332 wide) are explained as a product bug and fixed or accepted, or as a wrong test expectation
 
 ## Approval log
 
@@ -65,6 +66,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - Before publishing, in the throwaway clone: run both npm checks against a dead registry inside a real release run (so far only as cut-out blocks, the first with a stubbed portable_timeout), and run update_changelog with a git-cliff stub that exits 1 (fault 15; the three warnings on that path were never executed).
 - Small fixes landed (report reports_dev/svg-bbox-plan/small-fixes-report.md). Build passes, minified file unchanged. Box 8: the backend line is done, the flag-versus-docs check is not. Box 10: confirm in the full run that no new *_diff.png appears; sbb-compare also still writes comparison HTML into the working directory by default. With ENABLE_VIEWBOX_ACCURACY_TEST=1 two viewbox tests fail (sbb-compare exits 1, images differ), believed older than this change, not proven.
 - The two viewbox-regeneration-accuracy failures are older than this work: a run on a clone of tag v1.3.1 on 2026-12-11 fails the same two tests with the same assertion (sbb-compare status 1 instead of 0), 7 others pass. That run used today's node_modules. The tests are skipped unless ENABLE_VIEWBOX_ACCURACY_TEST is set; whether the difference they report is a product bug or a wrong expectation is not known.
+- Narrowing the entry above: the 1.3.1 run used today's dependencies, so it only shows the old source also exits 1 with them. It does not yet rule out a dependency upgrade, and the two runs were compared by exit status only.
 
 ## release.sh faults
 
