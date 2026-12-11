@@ -612,10 +612,12 @@ function printHelp() {
           }
         ]
       },
+      // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
         [0, 'Success — every PNG was written'],
-        [1, 'Invalid argument or runtime error'],
-        [2, 'File not found / unreadable']
+        [1, 'Invalid option value (e.g. --scale) or runtime error'],
+        [10, 'Invalid argument, e.g. an input path outside the allowed directories'],
+        [20, 'Input file not found']
       ],
       notes:
         'Margin is in SVG user units, NOT pixels — viewBox="0 0 100 100" with ' +
@@ -695,11 +697,21 @@ function parseArgs(argv) {
           options.elementId = next || null;
           useNext();
           break;
-        case 'scale':
-          // WHY: next ?? '' provides empty string fallback for TypeScript, parseFloat handles it
-          options.scale = parseFloat(next ?? '');
+        case 'scale': {
+          // WHY the range check (TRDD-K315E61S): the help documents --scale <1-32>,
+          // but a NaN, 0, negative or huge value reached the renderer unchecked.
+          // WHY Number(), not parseFloat(): parseFloat('4x') is 4 and '1,5' is 1,
+          // so a mistyped value was silently rendered at another scale.
+          const raw = (next ?? '').trim();
+          const scale = raw === '' ? NaN : Number(raw);
+          if (!Number.isFinite(scale) || scale < 1 || scale > 32) {
+            console.error(`Error: --scale must be a number from 1 to 32, got: ${next ?? '(none)'}`);
+            process.exit(1);
+          }
+          options.scale = scale;
           useNext();
           break;
+        }
         case 'width':
           // WHY: next ?? '' provides empty string fallback for TypeScript, parseInt handles it
           options.width = parseInt(next ?? '', 10);
