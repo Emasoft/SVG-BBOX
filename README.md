@@ -443,6 +443,9 @@ These changes since 1.3.1 can break an existing script or change what you see.
   (printed as `ERROR:`). It used to exit 0.
 - `sbb-chrome-extract --batch` exits 1 when any entry fails, after all the other
   entries have been processed. It used to exit 0.
+- `sbb-compare --batch` exits 2 when any pair fails, after every pair has been
+  processed; failed pairs are marked `failed: true` in the JSON. It used to
+  exit 0. Pairs that only differ are not failures and still exit 0.
 
 ### Command-line flags
 
@@ -455,6 +458,11 @@ These changes since 1.3.1 can break an existing script or change what you see.
 - `sbb-svg2png --scale` must be a number from 1 to 32. A fraction below 1, a
   value above 32, `0`, a negative number or text such as `4x` (which used to be
   read as 4) now stops the tool with exit code 1 before any browser starts.
+- `sbb-compare --fbf-frame`, `--fbf-frame-a`, `--fbf-frame-b` and
+  `sbb-extract --fbf-frame` take one positive integer. A list (`7,23`), a range
+  (`1-30`) or text such as `2abc` used to be read as its first number (frame 7,
+  1 or 2); now it is an error that names the value (`sbb-compare` exits 2,
+  `sbb-extract` exits 1). Only `sbb-svg2png` takes lists and ranges.
 
 ### Input paths
 
@@ -532,6 +540,12 @@ advisories of Puppeteer 24's dependencies. Known limits:
 - On macOS and Linux the CLI tools exit after writing their result even when a
   browser helper process outlives the browser. Before, such a helper could keep
   the tool running after its output was written.
+- `sbb-fix-viewbox` and `sbb-getbbox` round box edges outward. 1.3.x could cut
+  just under half a unit off the right or bottom edge, so a box can now be half
+  a unit larger there. With `--force`, an existing viewBox edge that lies on the
+  0.5 grid, still covers the drawing and is at most half a unit outside the new
+  one is kept, so `sbb-getbbox` can differ by half a unit from a viewBox written
+  by `sbb-fix-viewbox`.
 
 ---
 
@@ -1770,8 +1784,11 @@ directory. These options control file access:
 
 #### Batch Processing
 
-- `--batch <file>` - Process multiple SVGs from a file list
-  - Each line: `input.svg` or `input.svg<TAB>output.png`
+- `--batch <file.txt>` - Process multiple SVGs from a file list
+  - Each line: `input.svg` or `input.svg<TAB>output.png` (spaces also work when
+    the line is `a.svg b.png`)
+  - A line with only an input writes `<name>.png` next to it (`<name>_1.png` and
+    so on when that name is taken)
   - Lines starting with `#` are comments
   - All rendering options apply to each file
 
@@ -1822,6 +1839,9 @@ placeholder):
 | `out-{n}.png`       | `7`    | `out-7.png` (bare number)                  |
 | `thumb-{n}.png`     | `1-30` | `thumb-1.png` … `thumb-30.png`             |
 | `out.png` (1 frame) | `7`    | `out.png` verbatim — same as v1.1.x        |
+
+The `FRAME` id is zero-padded to the width the input FBF uses (5 digits in the
+table; a 4-digit FBF gives `out-FRAME0007.png`).
 
 All other rendering options (`--mode`, `--scale`, `--background`, `--margin`,
 `--width`/`--height`, `--jpg`) apply to every pinned frame. Errors are clear and
@@ -1920,15 +1940,18 @@ Where `file1` and `file2` can be `.svg` or `.png` files.
 - `--quiet` - Minimal output - only prints diff percentage
 - `--json` - Output results as JSON
 - `--verbose` - Show detailed progress
-- `--fbf-frame <N>` - Pin any FBF.SVG input to frame N before comparison
+- `--fbf-frame <N>` - Pin any FBF.SVG input to frame N before comparison. N is
+  one positive integer for this flag and the two below; a list (`7,23`), a range
+  (`1-30`) or text such as `2abc` is an error (exit 2)
 - `--fbf-frame-a <N>` - Pin frame N on the FIRST input only (overrides
   `--fbf-frame` for side A)
 - `--fbf-frame-b <N>` - Pin frame N on the SECOND input only (overrides
   `--fbf-frame` for side B)
-- `--batch <file>` - Compare many pairs in one run: one pair per line, the two
-  paths separated by a tab; lines starting with `#` are comments. The exit code
-  is 0 once the list is processed; per-pair results, failed pairs included, are
-  in the `--json` output
+- `--batch <file.txt>` - Compare many pairs in one run: one pair per line, the
+  two paths separated by a tab; lines starting with `#` are comments. Every pair
+  is processed; the summary JSON (per-pair results, failed pairs marked
+  `failed: true`) goes to stdout with or without `--json`. The exit code is 2
+  when any pair failed, otherwise 0 (pairs that only differ are not failures)
 - `--help` - Display help text with usage examples
 - `--version` - Display version number
 
@@ -2026,6 +2049,11 @@ node sbb-compare.cjs anim.fbf.svg anim.fbf.svg \
   --fbf-frame-a 1 --fbf-frame-b 30 --out-diff frame-drift.png
 ```
 
+**Known issue:** when both inputs are SVG, a pinned comparison in the normal
+text output stops with `Invalid file path: contains shell metacharacters`
+(exit 2) while it writes the HTML report. Add `--json` (or `--quiet`) until this
+is fixed: the comparison itself is unaffected.
+
 #### Output
 
 Returns:
@@ -2042,7 +2070,9 @@ Returns:
 - **Different pixels**: Count of pixels where any RGBA channel exceeds threshold
 - **Diff PNG image**: Visual representation (white = different, black =
   identical)
-- **HTML comparison report** (automatically generated and opened in browser)
+- **HTML comparison report** (SVG vs SVG in the normal text output only: not
+  written with `--quiet`, `--json`, `--batch` or a PNG input; opened in the
+  browser unless `--no-html`/`--headless`)
   - Side-by-side SVG comparison with embedded images
   - ViewBox and resolution details for each SVG
   - Comparison settings summary
@@ -2078,13 +2108,20 @@ node sbb-fix-viewbox.cjs --batch files.txt [options]
 
 Options:
 
-- `--force` - Regenerate viewBox and dimensions even when they exist
-- `--overwrite` - Write over the input file
-- `--batch <file>` - One SVG per line, or an input/output pair separated by a
-  tab or whitespace
+- `--force` - Regenerate viewBox and dimensions even when they exist. An
+  existing viewBox edge that lies on the 0.5 grid, still covers the drawing and
+  is at most half a unit outside the new one is kept.
+- `--overwrite` - Write over the input file (single file only; it wins over an
+  `output.svg` argument)
+- `--batch <file.txt>` - One SVG per line, or an input/output pair separated by
+  a tab (or by spaces when the line is `a.svg b.svg`); lines starting with `#`
+  are comments. A line with only an input writes `<name>_fixed.svg` next to it
+  (`<name>_fixed_1.svg` and so on when that name is taken). The tool exits 0
+  even when some files fail; the summary line counts them.
 - `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG (single file only)
 - `--auto-open` - Open the fixed SVG in a browser (single file only)
 - `--quiet`, `--verbose` - Less or more output
+- `--help`, `--version` - Print help or the version
 
 #### Example
 
@@ -2103,13 +2140,13 @@ CLI utility for computing visual bounding boxes using canvas-based measurement.
 **Single file:**
 
 ```bash
-node sbb-getbbox.cjs <svg-file> [object-ids...] [--ignore-vbox] [--sprite] [--json <file>]
+node sbb-getbbox.cjs <svg-file> [object-ids...] [--ignore-vbox] [--sprite] [--fbf-frame <N>] [--json [file|-]]
 ```
 
 **Directory batch:**
 
 ```bash
-node sbb-getbbox.cjs --dir <directory> [--filter <regex>] [--sprite] [--json <file>]
+node sbb-getbbox.cjs --dir <directory> [--filter <regex>] [--ignore-vbox] [--json [file|-]]
 ```
 
 `--filter` cannot take a regex that starts with `-`: the parser reads it as a
@@ -2120,8 +2157,13 @@ as an unknown flag. Write the leading `-` as a character class instead, e.g.
 **List file:**
 
 ```bash
-node sbb-getbbox.cjs --list <txt-file> [--sprite] [--json <file>]
+node sbb-getbbox.cjs --list <txt-file> [--json [file|-]]
 ```
+
+`--json` with no value writes an auto-named file next to the input; `--json -`
+prints the JSON to stdout. `--sprite` and `--fbf-frame` work on a single file
+only: `--dir` and `--list` ignore them. `--list` also ignores a global
+`--ignore-vbox`; put `--ignore-vbox` on the line of each file instead.
 
 #### Features
 

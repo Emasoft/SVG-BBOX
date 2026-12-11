@@ -230,7 +230,7 @@ const { extractFbfFrame } = require('./lib/fbf.cjs');
  * @returns {ParsedOptions} Parsed options object
  */
 function parseArgs(argv) {
-  const { createModeArgParser } = require('./lib/cli-utils.cjs');
+  const { createModeArgParser, parseFrameNumberFlag } = require('./lib/cli-utils.cjs');
 
   // Create the mode-aware parser with flag-based mode triggers
   const parser = createModeArgParser({
@@ -312,13 +312,14 @@ function parseArgs(argv) {
       },
       {
         name: 'fbf-frame',
-        type: 'number',
+        // WHY type string (TRDD-HYW6HHP5): parseArgs parses it with
+        // parseFrameNumberFlag; type number would let parseFloat read "7,23" as 7.
+        type: 'string',
         valueLabel: '<N>',
         description:
           'FBF.SVG only: pin frame N (1-based) before list / extract / export / rename. ' +
-          'Single-input only. See the FBF.SVG section below.',
-        validator: (v) => Number.isInteger(v) && v >= 1,
-        validationError: '--fbf-frame must be a positive integer (1-based)'
+          'One positive integer; lists and ranges are rejected. Single-input only. ' +
+          'See the FBF.SVG section below.'
       }
     ],
     batch: {
@@ -462,7 +463,12 @@ function parseArgs(argv) {
     verbose: result.flags.verbose || false,
     // WHY: 1-based FBF.SVG frame number to pin (svg2fbf format) before
     // any list / extract / export / rename operation. null = no pinning.
-    fbfFrame: result.flags['fbf-frame'] || null
+    // WHY parseFrameNumberFlag (TRDD-HYW6HHP5): as a number flag it went through
+    // parseFloat, so "7,23" pinned frame 7 and "2abc" frame 2 without a word.
+    fbfFrame:
+      result.flags['fbf-frame'] === undefined
+        ? null
+        : parseFrameNumberFlag(result.flags['fbf-frame'], '--fbf-frame')
   };
 
   // Mode-specific positional argument handling

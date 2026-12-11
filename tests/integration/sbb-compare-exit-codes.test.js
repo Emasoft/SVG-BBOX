@@ -25,6 +25,14 @@ describe('sbb-compare exit codes', () => {
     fs.writeFileSync(path.join(dir, 'same.svg'), svg('blue'));
     fs.writeFileSync(path.join(dir, 'other.svg'), svg('red'));
     fs.writeFileSync(path.join(dir, 'pipe.txt'), 'a.svg|same.svg\n');
+    // WHY an FBF fixture: with plain SVGs a bad --fbf-frame already failed with
+    // "neither input is an FBF", which hid that "7,23" was read as frame 7.
+    fs.copyFileSync(
+      path.join(ROOT, 'tests', 'fixtures', 'fbf-three-frames.fbf.svg'),
+      path.join(dir, 'anim.fbf.svg')
+    );
+    fs.writeFileSync(path.join(dir, 'mixed.txt'), 'a.svg\tsame.svg\na.svg\tnope.svg\n');
+    fs.writeFileSync(path.join(dir, 'differ.txt'), 'a.svg\tother.svg\n');
   });
 
   afterAll(() => {
@@ -78,5 +86,39 @@ describe('sbb-compare exit codes', () => {
   it('exits 1 for differing images', () => {
     const result = run(['a.svg', 'other.svg']);
     expect({ status: result.status, stderr: result.stderr }).toMatchObject({ status: 1 });
+  });
+
+  // WHY (TRDD-HYW6HHP5): the --fbf-frame flags were parsed with parseFloat, so
+  // "7,23" pinned frame 7, "1-30" frame 1 and "2abc" frame 2 without a word.
+  // Only sbb-svg2png takes lists and ranges; here every bad value is an error
+  // that names the flag and the value.
+  describe.each(['--fbf-frame', '--fbf-frame-a', '--fbf-frame-b'])('%s', (flag) => {
+    it.each(['7,23', '1-30', '2abc', '1.5', '0'])('exits 2 on %s and names it', (value) => {
+      const result = run(['anim.fbf.svg', 'anim.fbf.svg', flag, value]);
+      expect(result.stderr).toContain(`${flag} `);
+      expect(result.stderr).toContain(`"${value}"`);
+      expect(result.status).toBe(2);
+    });
+  });
+
+  // WHY (TRDD-HYW6HHP5): --batch used to exit 0 even when pairs failed, so a
+  // script could only find the failures by reading the JSON.
+  it('--batch processes every pair and exits 2 when one pair fails', () => {
+    const result = run(['--batch', 'mixed.txt', '--json']);
+    const summary = JSON.parse(result.stdout);
+    expect(summary.results.length).toBe(2);
+    expect(summary.results[0].diffPercentage).toBe(0);
+    expect(summary.results[1].failed).toBe(true);
+    expect(summary.failed).toBe(1);
+    expect(result.status).toBe(2);
+  });
+
+  it('--batch exits 0 when the pairs only differ', () => {
+    const result = run(['--batch', 'differ.txt', '--json']);
+    const summary = JSON.parse(result.stdout);
+    expect(summary.results.length).toBe(1);
+    expect(summary.results[0].diffPercentage).toBeGreaterThan(0);
+    expect(summary.failed).toBe(0);
+    expect(result.status).toBe(0);
   });
 });

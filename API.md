@@ -848,7 +848,9 @@ which calls `extractFbfFrame()` internally before any other processing:
 
 Only `sbb-svg2png` accepts lists and ranges (`--fbf-frame 7,23,87`,
 `--fbf-frame 1-30`); every other tool, `sbb-compare` included, takes a single
-frame number.
+frame number and rejects a list, a range or text such as `2abc` with an error.
+One exception remains: `sbb-getbbox` still reads such a value as its first
+number (`7,23` pins frame 7) and treats `0` as no pin.
 
 **No size limit applies to FBF.SVG inputs.** A multi-hour 60 fps vector
 animation packs millions of frames into a single file, and `svg-bbox` reads it

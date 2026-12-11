@@ -4,8 +4,8 @@
  * WHY: the --batch help said the two paths of a pair are separated by a pipe
  * character, but readBatchFile() splits each line on a TAB. The EXIT CODES
  * block must list what the CLI returns: 0 = identical, 1 = differ, 2 = every
- * error (TRDD-D4UTV1G9), and --batch exits 0 once the list is processed
- * (per-pair results are in the JSON).
+ * error (TRDD-D4UTV1G9); with --batch, 2 also means at least one pair failed,
+ * after every pair was processed (TRDD-HYW6HHP5).
  *
  * --help prints and exits before any browser launches.
  */

@@ -227,7 +227,7 @@ function getTimeoutMs() {
  * @returns {ComparisonArgs} Parsed arguments
  */
 function parseArgs(argv) {
-  const { createModeArgParser } = require('./lib/cli-utils.cjs');
+  const { createModeArgParser, parseFrameNumberFlag } = require('./lib/cli-utils.cjs');
 
   // Create the mode-aware parser with flag-based mode triggers
   const parser = createModeArgParser({
@@ -429,23 +429,25 @@ function parseArgs(argv) {
       },
 
       // -------- FBF.SVG (basic — directly user-facing) --------
+      // WHY type string (TRDD-HYW6HHP5): parseArgs parses these with
+      // parseFrameNumberFlag; type number would let parseFloat read "7,23" as 7.
       {
         name: 'fbf-frame',
-        type: 'number',
+        type: 'string',
         valueLabel: '<N>',
         description:
-          'Pin frame N (1-based) on any input that is an FBF.SVG. See the FBF.SVG ' +
-          'section below for details.'
+          'Pin frame N (1-based) on any input that is an FBF.SVG. One positive integer; ' +
+          'lists and ranges are rejected. See the FBF.SVG section below for details.'
       },
       {
         name: 'fbf-frame-a',
-        type: 'number',
+        type: 'string',
         valueLabel: '<N>',
         description: 'Pin frame N on the FIRST input only (overrides --fbf-frame for side A).'
       },
       {
         name: 'fbf-frame-b',
-        type: 'number',
+        type: 'string',
         valueLabel: '<N>',
         description: 'Pin frame N on the SECOND input only (overrides --fbf-frame for side B).'
       }
@@ -488,7 +490,9 @@ function parseArgs(argv) {
       flags: [
         {
           flag: '--fbf-frame <N>',
-          description: 'Pin frame N (1-based) on any input that is an FBF.SVG.'
+          description:
+            'Pin frame N (1-based) on any input that is an FBF.SVG. N is one positive ' +
+            'integer for all three flags; lists and ranges are rejected.'
         },
         {
           flag: '--fbf-frame-a <N>',
@@ -505,14 +509,15 @@ function parseArgs(argv) {
     exitCodes: [
       [
         0,
-        'Images identical (0% difference). With --batch: the list was processed ' +
-          '(per-pair results, including failed pairs, are in the JSON).'
+        'Images identical (0% difference). With --batch: no pair failed (pairs that ' +
+          'only differ are not failures); per-pair results are in the JSON.'
       ],
       [1, 'Images differ (>0% difference).'],
       [
         2,
         'An error occurred: invalid arguments, file not found, invalid --batch file, ' +
-          'comparison failure.'
+          'comparison failure. With --batch: at least one pair failed (every pair is ' +
+          'still processed; failed pairs are marked in the JSON).'
       ]
     ],
     notes:
@@ -523,6 +528,16 @@ function parseArgs(argv) {
 
   // Parse the arguments
   const result = parser(argv);
+
+  // WHY (TRDD-HYW6HHP5): the --fbf-frame flags are strings parsed by
+  // parseFrameNumberFlag. As numbers they went through parseFloat, so "7,23" pinned
+  // frame 7, "1-30" frame 1 and "2abc" frame 2 without a word.
+  /**
+   * @param {string} name - Flag name without the leading dashes
+   * @returns {number|null}
+   */
+  const frameFlag = (name) =>
+    result.flags[name] === undefined ? null : parseFrameNumberFlag(result.flags[name], `--${name}`);
 
   // Map parser output to the expected legacy format for backward compatibility
   /** @type {ComparisonArgs} */
@@ -560,30 +575,16 @@ function parseArgs(argv) {
     trustedMode: result.flags['trusted-mode'] || false,
     headless: result.flags.headless || false,
     noHtml: result.flags['no-html'] || false,
-    // WHY: FBF.SVG (svg2fbf) frame pinning. Numbers are validated below;
-    // null means the user did not pass the flag for that scope.
-    fbfFrame: typeof result.flags['fbf-frame'] === 'number' ? result.flags['fbf-frame'] : null,
-    fbfFrameA: typeof result.flags['fbf-frame-a'] === 'number' ? result.flags['fbf-frame-a'] : null,
-    fbfFrameB: typeof result.flags['fbf-frame-b'] === 'number' ? result.flags['fbf-frame-b'] : null
+    // WHY: FBF.SVG (svg2fbf) frame pinning; null means the flag was not given for
+    // that scope. Parsed here, before any browser starts, so a bad value exits 2.
+    fbfFrame: frameFlag('fbf-frame'),
+    fbfFrameA: frameFlag('fbf-frame-a'),
+    fbfFrameB: frameFlag('fbf-frame-b')
   };
 
   // Validate threshold range (1-255)
   if (args.threshold < 1 || args.threshold > 255) {
     throw new Error('--threshold must be between 1 and 255');
-  }
-
-  // Validate FBF frame numbers (must be positive integers)
-  // WHY: Catch garbage input at parse time so we never spawn a browser
-  // for an obviously invalid request.
-  for (const [key, val] of /** @type {const} */ ([
-    ['--fbf-frame', args.fbfFrame],
-    ['--fbf-frame-a', args.fbfFrameA],
-    ['--fbf-frame-b', args.fbfFrameB]
-  ])) {
-    if (val === null || val === undefined) continue;
-    if (!Number.isFinite(val) || !Number.isInteger(val) || val < 1) {
-      throw new Error(`${key} expects a positive integer (1-based), got: ${val}`);
-    }
   }
 
   // Validate aspectRatioThreshold range (0-1)
@@ -3027,6 +3028,12 @@ async function main() {
         )
       );
 
+      // WHY (TRDD-HYW6HHP5): a failed pair used to leave the exit code at 0, so a
+      // script saw success unless it read the JSON. Every pair is still processed;
+      // pairs that only differ are results, not failures, and keep exit 0.
+      if (results.some((r) => 'failed' in r && r.failed)) {
+        process.exitCode = EXIT_CODES.COMPARISON_ERROR;
+      }
       return;
     }
 
