@@ -74,9 +74,9 @@ const BROWSER_TIMEOUT_MS = 30000;
 const FONT_TIMEOUT_MS = 8000;
 
 /**
- * PROTOCOL_TIMEOUT_MS: 120 seconds
+ * PROTOCOL_TIMEOUT_MS: 300 seconds
  *
- * WHY 120 seconds (Puppeteer's default is 30s — too short under load):
+ * WHY 300 seconds (Puppeteer's default is 30s — too short under load):
  * - Puppeteer protocolTimeout governs HOW LONG a single CDP RPC call may
  *   take before failing with "Runtime.callFunctionOn timed out". Examples
  *   of CDP calls: page.evaluate(), page.screenshot(), getComputedStyle.
@@ -85,10 +85,12 @@ const FONT_TIMEOUT_MS = 8000;
  *   own Puppeteer + Chromium), GPU and rendering bandwidth get
  *   contended. A "snapshot DOM and return JSON" call that normally
  *   takes 50ms can take 40-90s when Chrome is fighting for resources.
- * - 120s matches TEST_TIMEOUT_MS so the slowest CDP call still finishes
- *   inside the test budget. Under normal local/CI load the CDP overhead
- *   is unchanged (most calls finish in <1s); the 120s ceiling only
- *   kicks in for the genuine outlier under contention.
+ * - Raised from 120s to 300s in commit 6e01281 as belt-and-suspenders,
+ *   after the v1.2.1 release still flaked at 120s (concurrency 2). It is
+ *   a ceiling for the rare genuine hang: under normal load CDP calls
+ *   finish in <1s, so a higher ceiling costs nothing in the normal case.
+ *   It is NOT tied to TEST_TIMEOUT_MS (240s) — a CDP call that runs past
+ *   the test budget fails the test through vitest first.
  * - v1.2.1 release attempts hit this at 30s default — failures were
  *   "Runtime.callFunctionOn timed out" inside sbb-extract.cjs and
  *   "Hook timed out in 180000ms" inside html-preview-rendering.test.js
@@ -101,7 +103,7 @@ const FONT_TIMEOUT_MS = 8000;
  * - Don't omit this option from puppeteer.launch() — Puppeteer's 30s
  *   default IS the bug we're fixing.
  * - Don't reduce below 60s — flake risk under load is a strong dollar
- *   cost in CI minutes; 120s headroom buys reliability cheaply.
+ *   cost in CI minutes; 300s headroom buys reliability cheaply.
  */
 const PROTOCOL_TIMEOUT_MS = 300000;
 
@@ -209,14 +211,16 @@ const TEST_TIMEOUT_MS = 240000;
  *   Puppeteer warms up, font cache rebuilds, and browser pool initializes.
  * - Same race-condition rationale as TEST_TIMEOUT_MS: must exceed any
  *   CLI subprocess timeout invoked from within a hook.
- * - Matches TEST_TIMEOUT_MS for symmetry — hooks are conceptually "tests
- *   that run before tests" and need the same headroom.
+ * - It is half of TEST_TIMEOUT_MS (240s): TEST_TIMEOUT_MS was raised from
+ *   120s to 240s for inkscape cold launches inside test bodies (commit
+ *   d035855) and this value was not raised with it.
  *
  * Used for:
  * - vitest hookTimeout configuration (beforeAll, afterAll, beforeEach, afterEach)
  *
  * WHAT NOT TO DO:
- * - Don't reduce below TEST_TIMEOUT_MS (hooks can be as complex as tests)
+ * - Don't reduce below the longest CLI subprocess timeout a hook invokes
+ *   (CLI_EXEC_TIMEOUT, 60s) — the race condition returns
  * - Don't do heavy work in hooks (keep them fast, use lazy initialization)
  */
 const HOOK_TIMEOUT_MS = 120000;

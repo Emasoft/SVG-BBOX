@@ -890,7 +890,7 @@ done
 | Lint      | `eslint . && prettier --check .` | ESLint + Prettier |
 | Typecheck | `tsc --noEmit`                   | TypeScript        |
 | Test      | `vitest run`                     | Vitest            |
-| Build     | `bun run build.js`               | Custom/esbuild    |
+| Build     | `node scripts/build-min.cjs`     | Terser            |
 | Security  | `npm audit --audit-level=high`   | npm               |
 
 ### Python (uv/pip)

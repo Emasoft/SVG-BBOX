@@ -1,12 +1,16 @@
 #!/usr/bin/env bun
 /* global Bun */
 /**
- * Bun Build Script for SVG-BBOX
+ * Bun Build Script for SVG-BBOX — EXPERIMENTAL, NOT USED
  *
- * Creates minified SvgVisualBBox.min.js for CDN distribution using Bun's
- * built-in bundler and minifier.
+ * Kept only as a record of why Bun.build() cannot build this UMD source:
+ * its output leaves `window.SvgVisualBBox` undefined (see the comment in
+ * build() below). No package.json script runs this file: the build:dev,
+ * build:watch and build:bun scripts that did were removed (TRDD-DIRSYN6U).
+ * The real build is `npm run build` (scripts/build-min.cjs, Terser).
  *
- * Usage:
+ * Manual use, for experiments only (writes SvgVisualBBox.min.js — restore it
+ * with `npm run build` afterwards):
  *   bun run build.js          # Production build
  *   bun run build.js --dev    # Development build (no minification)
  *   bun run build.js --watch  # Watch mode for development
@@ -83,7 +87,7 @@ async function build() {
     // source byte-for-byte without inserting any module wrapper, which
     // preserves the UMD's three-way detection (AMD / CJS / global) and
     // the `<script>` tag works as designed. The CDN release pipeline
-    // therefore runs the Terser script via `npm run build:legacy`.
+    // therefore runs the Terser script via `npm run build`.
     //
     // Re-evaluate this choice when Bun grows a real `globalName`
     // option (esbuild has one) or when its bundler stops wrapping IIFE

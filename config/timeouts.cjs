@@ -71,9 +71,9 @@ const BROWSER_TIMEOUT_MS = 30000;
 const FONT_TIMEOUT_MS = 8000;
 
 /**
- * PROTOCOL_TIMEOUT_MS: 120 seconds
+ * PROTOCOL_TIMEOUT_MS: 300 seconds
  *
- * WHY 120 seconds (Puppeteer's default is 30s — too short under load):
+ * WHY 300 seconds (Puppeteer's default is 30s — too short under load):
  * - Puppeteer protocolTimeout governs HOW LONG a single CDP RPC call may
  *   take before failing with "Runtime.callFunctionOn timed out". Examples
  *   of CDP calls: page.evaluate(), page.screenshot(), getComputedStyle.
@@ -82,10 +82,12 @@ const FONT_TIMEOUT_MS = 8000;
  *   own Puppeteer + Chromium), GPU and rendering bandwidth get
  *   contended. A "snapshot DOM and return JSON" call that normally
  *   takes 50ms can take 40-90s when Chrome is fighting for resources.
- * - 120s matches TEST_TIMEOUT_MS so the slowest CDP call still finishes
- *   inside the test budget. Under normal local/CI load the CDP overhead
- *   is unchanged (most calls finish in <1s); the 120s ceiling only
- *   kicks in for the genuine outlier under contention.
+ * - Raised from 120s to 300s in commit 6e01281 as belt-and-suspenders,
+ *   after the v1.2.1 release still flaked at 120s (concurrency 2). It is
+ *   a ceiling for the rare genuine hang: under normal load CDP calls
+ *   finish in <1s, so a higher ceiling costs nothing in the normal case.
+ *   It is NOT tied to TEST_TIMEOUT_MS (240s) — a CDP call that runs past
+ *   the test budget fails the test through vitest first.
  * - v1.2.1 release attempts hit this at 30s default — failures were
  *   "Runtime.callFunctionOn timed out" inside sbb-extract.cjs and
  *   "Hook timed out in 180000ms" inside html-preview-rendering.test.js
@@ -98,7 +100,7 @@ const FONT_TIMEOUT_MS = 8000;
  * - Don't omit this option from puppeteer.launch() — Puppeteer's 30s
  *   default IS the bug we're fixing.
  * - Don't reduce below 60s — flake risk under load is a strong dollar
- *   cost in CI minutes; 120s headroom buys reliability cheaply.
+ *   cost in CI minutes; 300s headroom buys reliability cheaply.
  */
 const PROTOCOL_TIMEOUT_MS = 300000;
 
@@ -154,27 +156,37 @@ const GIT_DIFF_TIMEOUT_MS = 30000;
 // ============================================================================
 
 /**
- * TEST_TIMEOUT_MS: 120 seconds
+ * TEST_TIMEOUT_MS: 240 seconds
  *
- * WHY 120 seconds (was 60):
+ * WHY 240 seconds (was 120):
  * - Integration tests use CLI_EXEC_TIMEOUT (CLI_TIMEOUT_MS * 2 = 60s) for the
  *   CLI subprocess. If TEST_TIMEOUT_MS is also 60s, vitest's test timeout
  *   races the CLI subprocess timeout — vitest wins (kills the test) before
  *   the CLI process can complete cleanly, even when the CLI would have
- *   finished in time. Setting TEST_TIMEOUT_MS to 2× CLI_EXEC_TIMEOUT gives
- *   the CLI its full subprocess budget PLUS test setup/assertion overhead.
+ *   finished in time. Setting TEST_TIMEOUT_MS to a multiple of
+ *   CLI_EXEC_TIMEOUT gives the CLI its full subprocess budget PLUS test
+ *   setup/assertion overhead.
+ * - The four `sbb-inkscape-*` tools now apply up to 5 s of startup jitter
+ *   under VITEST/CI to stagger parallel inkscape launches and avoid the
+ *   font-cache lock-contention flake (see lib/inkscape-utils.cjs).
+ *   The inkscape binary itself can take 60–90 s for the first cold launch
+ *   on font-heavy systems (10 000+ fonts on macOS); the per-call
+ *   inkscape timeout was bumped to 2–3 minutes (see
+ *   INKSCAPE_*_TIMEOUT_MS in lib/inkscape-utils.cjs). 240 s vitest
+ *   timeout covers (jitter + cold-launch + actual work + assertion
+ *   overhead) with comfortable headroom.
  * - Under heavy parallel load (vitest concurrency 5, browser pool 2-3),
- *   tests queue waiting for browser slots. A queued test can wait 30-60s
- *   for a browser before its CLI subprocess even starts. 120s headroom
- *   covers worst-case browser-pool contention without masking real bugs.
- * - v1.2.1 release blocked at 60s by exactly this race ("should handle SVG
- *   with text elements" timed out 3× in a row even with retry: 2). 120s
- *   is the empirical floor that survives the full integration suite under
- *   release-script load (build + lint + typecheck + tests in series).
+ *   tests queue waiting for browser slots. A queued test can wait 30-60 s
+ *   for a browser before its CLI subprocess even starts.
+ * - v1.2.1 release blocked at 60s by exactly this race; 120 s blocked again
+ *   for inkscape parallel-launch flakes during the v1.3.0 release. 240 s
+ *   is the new empirical floor that survives the full integration suite
+ *   under release-script load with the inkscape staggering in place.
  *
  * Reduced from 30 minutes (1800000ms) - original was far too conservative.
- * If a test takes >120s, it indicates a real problem (hanging browser,
- * infinite loop, or missing browser-pool slot release).
+ * If a test takes >240 s, it indicates a real problem (hanging browser,
+ * infinite loop, missing browser-pool slot release, or a misconfigured
+ * inkscape jitter override).
  *
  * Used for:
  * - vitest testTimeout configuration
@@ -184,7 +196,7 @@ const GIT_DIFF_TIMEOUT_MS = 30000;
  * - Don't reduce below 2× CLI_EXEC_TIMEOUT (race condition returns)
  * - Don't use same timeout for unit vs integration tests (different characteristics)
  */
-const TEST_TIMEOUT_MS = 120000;
+const TEST_TIMEOUT_MS = 240000;
 
 /**
  * HOOK_TIMEOUT_MS: 120 seconds
@@ -196,14 +208,16 @@ const TEST_TIMEOUT_MS = 120000;
  *   Puppeteer warms up, font cache rebuilds, and browser pool initializes.
  * - Same race-condition rationale as TEST_TIMEOUT_MS: must exceed any
  *   CLI subprocess timeout invoked from within a hook.
- * - Matches TEST_TIMEOUT_MS for symmetry — hooks are conceptually "tests
- *   that run before tests" and need the same headroom.
+ * - It is half of TEST_TIMEOUT_MS (240s): TEST_TIMEOUT_MS was raised from
+ *   120s to 240s for inkscape cold launches inside test bodies (commit
+ *   d035855) and this value was not raised with it.
  *
  * Used for:
  * - vitest hookTimeout configuration (beforeAll, afterAll, beforeEach, afterEach)
  *
  * WHAT NOT TO DO:
- * - Don't reduce below TEST_TIMEOUT_MS (hooks can be as complex as tests)
+ * - Don't reduce below the longest CLI subprocess timeout a hook invokes
+ *   (CLI_EXEC_TIMEOUT, 60s) — the race condition returns
  * - Don't do heavy work in hooks (keep them fast, use lazy initialization)
  */
 const HOOK_TIMEOUT_MS = 120000;
