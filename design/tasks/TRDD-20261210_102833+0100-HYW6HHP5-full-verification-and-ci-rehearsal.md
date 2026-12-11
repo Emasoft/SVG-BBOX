@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T22:24:46+0100
+updated: 2026-12-11T23:49:08+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -26,7 +26,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 
 ## Acceptance
 
-- [ ] Full suite and CI green
+- [x] Full suite and CI green
 - [ ] Readiness report saved under reports/svg-bbox/
 - [x] Installed .git/hooks/pre-push audit step replaced with the bun audit step from scripts/hooks/pre-push
 - [ ] release.sh restores package.json and bun.lock when it fails after the version bump, shown by a run in a throwaway clone
@@ -65,6 +65,7 @@ Review: the README note must also warn that a shorter SVG_BBOX_FONT_TIMEOUT_MS c
 - 2026-12-11 Flaky compare fixed in d9f478d (static SVGs wait the full SVG_BBOX_FONT_TIMEOUT_MS, default 8 s). Proof by the worker: diagram 0 px in 10/10 fixed runs vs 5888 px in 4/10 on the old copy (that copy also differs in other code; the one-variable evidence is dupdiff-report snapsleep 10/10 vs 11/20). simple-circle never differs, so it proves nothing. Accuracy file 9/9, lint and typecheck exit 0. Cost about 12-25 s more per comparison than the unreleased fast wait. Open risk - the 30 s Performance assertion (measured 20 s) may fail under load; not raised. Worker broke the tool contract on reads (grep, node -e, git show, head and tail cuts); its diff was read in full before commit. Six other test files that run sbb-compare are being run after the commit.
 - 2026-12-11 After d9f478d the six other test files that run sbb-compare were run singly and their logs read in full: diff-score-accuracy 6/6, critical-regression 8/8, rasterization-pipeline 24/24, cli-security 20 passed and 3 skipped (Inkscape-gated, Inkscape not running), security-flags 15/15, browser-backends 11/11. HTML report escaping delegated; file names with & are rejected by the path validator, so that case needs an SVG value or a helper test.
 - 2026-12-11 HTML report escaping committed in e869c86 (tests 5/5; sbb-compare 43/43, sbb-compare-fbf 18/18, scanner 0 critical). Coverage of toFileHref: relative paths with quotes, # % ? and spaces; not covered: .. segments and the Windows absolute-path branch; the file-name test is skipped on win32. analyzeSvg returns numbers for width, height and viewBox (read by me); preserveAspectRatio is not interpolated in generateHtmlReport. Embedded SVG markup still relies on sanitizeSVGContent. The escaping worker never sent a final handback and its report keeps a RESULTS_PLACEHOLDER line.
+- 2026-12-11 FULL RUN on HEAD b0be995 (vitest run --coverage, no workers alongside, host load 140-210): exit 0, 61 files passed 1 skipped, 943 tests passed 0 failed 82 skipped, 782 s. Skips: registry-installation 44 (need the published version), viewbox-regeneration-accuracy 8 (env flag; all 9 cases run separately and passed), Inkscape-gated 30 (cli-security 3, inkscape-path-flag 2, sbb-inkscape-extract 9, svg2png 10, text2path 6; Inkscape not running, so unverified). Coverage 25.3% statements overall; CLI files read 0-38% because they run as child processes that V8 cannot see (known, noted in CLAUDE.md). Repo root unchanged by the run. Log: reports_dev/svg-bbox-plan/full-run/full.log.
 
 ## Open items
 
