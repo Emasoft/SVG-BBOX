@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T08:52:16+0100
+updated: 2026-12-11T09:03:46+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -60,6 +60,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - Left by f9a94c4: no test reaches the sbb-compare to sbb-fix-viewbox child that now receives the typed CDP flags. lib/chrome-pool.cjs createBrowser still connects to SBB_BROWSER_WS without a host check; no module loads it, so delete it or guard it.
 - Exception to the closed card XS99E2B9: its box says lint passed after each bump, but commit d5ebf54 (prettier) fails lint on PIPELINE.md by itself; lint passes from the next commit 1362411.
 - vitest 5: the clean frozen-lockfile install was not proven locally (the package guard blocked the worker's command, not rerun; node_modules keeps a pnpm tree and packages the lock dropped). The rehearsal CI run is that proof; if it fails there, revert the vitest commit.
+- release.sh faults 5, 6 and 7 fixed in c04b05a (fault 5 checked on the first of the two npm checks with a free version, a published one and a dead registry; the second is syntax-checked only). Faults 1, 3 and 4 wait for the user: the guard that blocked them is git_safety_guard.py handle_checkout_discard, whose regex matched the existing restore line quoted inside the edit command, then refused because the repo has untracked files.
 
 ## release.sh faults
 
