@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T05:51:20+0100
+updated: 2026-12-11T05:58:47+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -55,3 +55,22 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - Correction to the closed card DIRSYN6U (archived, immutable): its search for the removed build scripts used a word boundary in the regex and returned nothing, so it proved nothing. Redone without it on 2026-12-11 for javascript, typescript, markdown, json and yaml: the names remain only in the build.js header (which says they were removed), in cards, and in gitignored docs_dev and reports_dev files. Shell files still to be searched.
 - Shell side of that search is done: scripts/release.sh, both tracked hooks and the installed pre-push hook have no hit.
 - 2026-12-11 release exercise (reports_dev/svg-bbox-plan/release-exercise-report.md): the restore fix is NOT applied. git_safety_guard blocked the worker's edit of scripts/release.sh; it was not reworded or retried and no one else may redo it without the user's decision. Runs (b) and (c) used the unfixed script with tests disabled by config; the tag push was not exercised. 14 release.sh problems are listed in the report, among them npm not-published checks that pass when the registry is unreachable, and a summary line claiming tests passed when they were skipped. Global core.hooksPath means .git/hooks/pre-push never runs on this machine, so the full suite before a push must be run by hand.
+- --minimum-release-age=0 proven 2026-12-11 with a bunfig gate of 63072000 s in /tmp: bun add svg-bbox@1.3.1 failed without the flag (published within minimum release age) and installed with it.
+
+## release.sh faults
+
+From the 2026-12-11 exercise, none fixed. Items marked inferred were not run.
+1. run_quality_checks exits on failure, so no rollback runs and the bumped package.json stays.
+2. A failing bump_version aborts via set -e with no restore (inferred).
+3. Rollback restores only package.json and bun.lock; CHANGELOG.md and SvgVisualBBox.min.js stay staged while it reports a clean state.
+4. The EXIT trap handle_exit restores nothing.
+5. The npm not-published checks (about lines 4755 and 7498) pass when the registry is unreachable.
+6. update_changelog calls log_debug, which does not exist (lines 6148, 6150).
+7. The quality summary says tests passed when they are disabled and skipped.
+8. main and origin are hard-coded, ignoring config git.remote and main_branch.
+9. cleanup_on_interrupt leaves a local release commit in place (inferred).
+10. After a failure past the push, the local tag stays and the advice includes git push --force and deleting the remote tag, based on the gh exit code only.
+11. retry_with_backoff retries a push rejected by a hook three times.
+12. The local annotated tag is never pushed by git; gh creates the remote tag (inferred).
+13. Fixed shared /tmp file names; three of them are not cleaned up.
+14. The npm ping registry is hard-coded (line 3862).
