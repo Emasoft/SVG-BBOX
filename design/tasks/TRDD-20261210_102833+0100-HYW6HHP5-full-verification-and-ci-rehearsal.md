@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T13:39:24+0100
+updated: 2026-12-11T14:19:53+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -53,6 +53,7 @@ Flag-versus-docs check done in c081c95 (README, API.md, help strings); backend l
 Box 8 unticked again: README lines 1760-2160 were never accounted for in the flag check, now being verified. Two silent failures, wrongly filed above as not release blockers, are to be fixed: sbb-compare --fbf-frame takes the first number of a list or range without error; sbb-compare --batch exits 0 when pairs fail.
 Review of the sbb-compare proposal passed; handed to the investigation worker: strict --fbf-frame in every affected tool (truncation known from code reading, extent being confirmed) and --batch exit 2 when any pair fails (breaking change, README, upgrade notes and tests included), plus README notes on the new edge rounding and what --force now keeps. text_to_path accuracy assertion changed to a viewBox coverage check, because sbb-compare aborts that pair without comparing pixels. Short-flag case read in code: sbb-svg2png with -q as second argument fails the output extension check, so no stray file is written; a third argument is silently ignored. Left as is.
 Correction to the entry above: the text_to_path assertion change is only requested from the viewbox worker, not yet in the test file; no tracked source file had changed when checked. README sentences about the new rounding are committed only after the code change has passed its tests and is committed, and dropped otherwise. The two workers may run tests at the same time, so rerun any failing file alone before calling it a regression.
+Open before committing the viewbox fix: (1) existing tests in sbb-getbbox.test.js and sbb-fix-viewbox.test.js were rewritten to accept boxes half a unit larger on whole-number drawings; unjustified until raw measurements or a render show something past the old edges. (2) No test shows the new rule stops flipping: case (iii) passed before the fix, only (iv) exercises keep-edge. (3) sbb-compare gave 0.20 and 0.00 percent for duplicate files, cause unknown, possibly the new font wait; once workers stop, repeat on current and 1.3.1. (4) The accuracy test leaves comparison HTML in the repo root (needs --no-html). (5) Confirm which worker modified lib/cli-utils.cjs, sbb-extract.cjs and the compare tests before staging.
 
 ## Open items
 
