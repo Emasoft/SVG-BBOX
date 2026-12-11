@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T16:17:37+0100
+updated: 2026-12-11T16:23:37+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -60,6 +60,7 @@ From reviews: (1) correction, the frame-pin failure is known present at 9d4168f 
 caafcfb was committed on the worker report, while sbb-getbbox.cjs was still being edited by another worker: rerun sbb-getbbox and viewbox-rounding-coverage tests after it ends. The three older tests with >= no longer detect the old clipping. --no-html does not stop sbb-compare writing the comparison HTML into the working directory, so do not tick the no-leftover-files box on that assumption.
 Open, older than this session's commits: the sbb-compare HTML report inserts file names unescaped; the path check rejects < and > but not a double quote. Plan: escape them before release, once no worker is editing sbb-compare.cjs. Asked the user 2026-12-11: version 2.0.0 or 1.4.0, and how to apply the blocked release.sh restore fix (the guard also refused because untracked files exist; the user may apply it or allow it, no rewording around the guard).
 Identical-files difference explained (reports_dev/svg-bbox-plan/dupdiff-report.md; Brave 158 on macOS): a REGRESSION of this release. Replacing sbb-compare's fixed 8 s sleep with the font wait (TRDD-HOVRENBA) captures while the render can still land in one of two anti-aliasing states: 5,888 px or 0. One-variable test with only the sleep restored: 10 of 10 clean; v1.3.1 10 of 10 clean; 300 ms and 2 s waits still flip. A --disable-gpu-rasterization flag also removed it but changes every tool's pixels, mechanism unknown, no tests run. Also: the frame-pin text-mode failure already exists in v1.3.1.
+Proposal passed review; delegated: restore the padded settle wait in sbb-compare (fonts wait, then pad to SVG_BBOX_FONT_TIMEOUT_MS, default 8 s; animating SVGs unchanged). It is an observed workaround, mechanism unknown, so it must show 10 of 10 clean on the diagram AND on simple-circle.svg, plus all 9 accuracy cases with ENABLE_VIEWBOX_ACCURACY_TEST=1. After the silent-failures worker is committed: README upgrade notes (drop the faster claim). Then, as a separate commit: escape file names and SVG attribute values in the HTML report. Unmeasured: sbb-svg2png and other tools that screenshot may flicker the same way. A narrower alternative not taken: --disable-gpu-rasterization in sbb-compare's own launch args (10 of 10 clean, speed kept, but renders may then differ from PNGs made with GPU drawing).
 
 ## Open items
 
