@@ -1,10 +1,10 @@
 ---
 trdd-id: 7I9XZWA9
 title: Inkscape tests must not touch tracked fixtures
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:20:55+0100
-updated: 2026-12-10T19:28:44+0100
+updated: 2026-12-11T03:01:46+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix

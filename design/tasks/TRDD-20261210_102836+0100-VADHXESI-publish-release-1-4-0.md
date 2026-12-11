@@ -4,7 +4,7 @@ title: Publish release 1.4.0
 column: todo
 status: tasked
 created: 2026-12-10T10:28:36+0100
-updated: 2026-12-11T02:05:02+0100
+updated: 2026-12-11T03:00:48+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -44,3 +44,4 @@ Changelog must also name: sbb-getbbox --filter rejects a regex starting with a d
 Release notes, pending user acceptance - puppeteer 26 limits: a Chrome path set in a Puppeteer config file is not detected; browser download behind a proxy needs proxy-agent; unpacking on Linux needs unzip or yauzl. Also seen: attach test took 129-170 s vs 52-102 s, cause unknown. Alternative of staying on puppeteer 24 leaves 4 high advisories.
 Changelog must also name: sbb-svg2png rejects --scale outside 1-32.
 Changelog: --scale now rejects fractions below 1, values above 32 and non-numbers (all reached the renderer before). sbb-chrome-getbbox and sbb-chrome-extract now refuse inputs outside the working directory unless --allow-paths or --trusted-mode (TRDD-I150R53Z).
+Changelog: getBBoxWithChrome and extractWithGetBBox as library calls also accept only a .svg inside the working directory unless allowedDirs is passed; sbb-chrome-getbbox exits 1 when any bbox fails; --backend cdp no longer waits about 5 s at exit.

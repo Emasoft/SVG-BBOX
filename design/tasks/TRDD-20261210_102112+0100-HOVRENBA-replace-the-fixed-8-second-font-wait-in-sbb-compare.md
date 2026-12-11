@@ -1,10 +1,10 @@
 ---
 trdd-id: HOVRENBA
 title: Replace the fixed 8 second font wait in sbb-compare
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:21:12+0100
-updated: 2026-12-10T10:34:05+0100
+updated: 2026-12-11T03:01:57+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor

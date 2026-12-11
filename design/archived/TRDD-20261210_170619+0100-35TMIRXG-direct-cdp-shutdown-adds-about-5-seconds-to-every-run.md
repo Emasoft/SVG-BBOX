@@ -1,10 +1,10 @@
 ---
 trdd-id: 35TMIRXG
 title: Direct CDP shutdown adds about 5 seconds to every run
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T17:06:19+0100
-updated: 2026-12-11T02:05:00+0100
+updated: 2026-12-11T03:00:44+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -26,9 +26,14 @@ derived-kind: eht
 
 ## Acceptance
 
-- [ ] A test shows the process exits within 1 s of the browser closing
-- [ ] No browser process or temp profile is left
+- [x] A test shows the process exits within 1 s of the browser closing
+- [x] No browser process or temp profile is left
 
 ## Approval log
 
 - 2026-12-10T17:06:19+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T03:00:44+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
+
+## Notes
+
+Done. Main agent reran sbb-chrome-path-rule and cdp-direct (44 passed), typecheck, lint. Evidence: reports_dev/svg-bbox-plan/chrome-cdp-report.md.

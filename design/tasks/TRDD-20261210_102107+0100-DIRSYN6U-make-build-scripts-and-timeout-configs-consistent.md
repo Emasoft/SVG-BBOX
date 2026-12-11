@@ -1,10 +1,10 @@
 ---
 trdd-id: DIRSYN6U
 title: Make build scripts and timeout configs consistent
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:21:07+0100
-updated: 2026-12-10T10:34:02+0100
+updated: 2026-12-11T03:01:52+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor
