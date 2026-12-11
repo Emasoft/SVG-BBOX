@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T09:10:56+0100
+updated: 2026-12-11T09:16:00+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -62,6 +62,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - vitest 5: the clean frozen-lockfile install was not proven locally (the package guard blocked the worker's command, not rerun; node_modules keeps a pnpm tree and packages the lock dropped). The rehearsal CI run is that proof; if it fails there, revert the vitest commit.
 - release.sh faults 5, 6 and 7 fixed in c04b05a (fault 5 checked on the first of the two npm checks with a free version, a published one and a dead registry; the second is syntax-checked only). Faults 1, 3 and 4 wait for the user: the guard that blocked them is git_safety_guard.py handle_checkout_discard, whose regex matched the existing restore line quoted inside the edit command, then refused because the repo has untracked files.
 - Correction: fault 6 was NOT fixed by c04b05a, five log_debug calls remained. Fixed in 66e2ccc; a search of release.sh for log_debug now finds nothing. Also since then: the second npm check (in main) was run alone with stubs for a free version, a published one and a dead registry, and the summary lines with tests on and off. Still never run inside a real release.
+- Before publishing, in the throwaway clone: run both npm checks against a dead registry inside a real release run (so far only as cut-out blocks, the first with a stubbed portable_timeout), and run update_changelog with a git-cliff stub that exits 1 (fault 15; the three warnings on that path were never executed).
 
 ## release.sh faults
 
