@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T12:01:42+0100
+updated: 2026-12-11T12:05:54+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -38,6 +38,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
 - [ ] Every item under release.sh faults is fixed, or recorded as accepted with the reason; faults 1, 3, 4, 5 and 7 fixed before publishing; item 12 rechecked against the tag order CLAUDE.md describes
 - [ ] The two viewbox-regeneration-accuracy failures (original versus regenerated viewBox renders differ; text_to_path goes from 1037 to 2332 wide) are explained as a product bug and fixed or accepted, or as a wrong test expectation
+- [ ] The viewbox accuracy test assertions are corrected (they require exit status 0 for images that are meant to differ)
 
 ## Approval log
 
@@ -70,6 +71,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - Viewbox failures explained 2026-12-11. They also happen on 1.3.1 with its own locked dependencies (puppeteer 24.35.0, sharp 0.34.5, vitest 4.0.17). Run by hand on current code, sbb-compare aborts both pairs on aspect-ratio mismatch and reports 100 percent. text_to_path: the original has content outside its own viewBox (sbb-getbbox --ignore-vbox gives x -804.5, width 2332.5), so fix-viewbox --force widens the frame to fit it. alignment_table: the rebuilt viewBox rounds height 333.75 to 334, a ratio difference of 0.00124 over the 0.001 limit. Both are wrong test expectations, not a regression. The tests are left unchanged and still skipped by default.
 - Viewbox failures confirmed independently 2026-12-11 with a browser-only render, no SvgVisualBBox (/tmp/svgbbox-verify/inkcheck.cjs). assets/test_text_to_path_advanced.svg: 42475 inked pixels at x -804 to -4, left of its own viewBox, 0 in a far-away control region, so the content that makes fix-viewbox --force widen the frame is real. assets/alignment_table_svg_preserveAspectRatio_attribute_diagram.svg: with the same viewBox the original and rebuilt files differ in 0.00 percent of pixels; each with its own viewBox 5.75 percent, under the test's 15 percent. Accepted for this release: the test assertions are wrong (they require exit 0, which sbb-compare never gives for differing images) and the tests stay skipped by default; correcting them is not done.
 - CORRECTION to the two viewbox entries above: the limit for alignment_table is 5 percent (test line 195), not 15, so the 5.75 percent measured (own render, channel difference over 8 of 255) fails it. text_to_path is explained: the test expects over 50 percent difference and only its exit-status assertion is wrong. alignment_table is OPEN, waiting for the user: the test comment expects a rebuilt origin of -0.004,-0.001, fix-viewbox now writes -0.5,-0.5 and height 334 for an original of -0.084,-0.146 and 333.75, also on 1.3.1; sbb-compare then aborts on aspect ratio (0.00124 over 0.001). Question: accept this half-unit looseness for the release, or investigate the bbox precision first. The render script is now reports_dev/svg-bbox-plan/viewbox-inkcheck.cjs.
+- BUG found 2026-12-11, replacing the words half-unit looseness above: fix-viewbox --force CLIPS the alignment_table drawing. Browser-only render at 10 px per unit (reports_dev/svg-bbox-plan/viewbox-extent.cjs): the drawing spans x 0 to 553.2 and y 0 to 333.6, the rebuilt viewBox ends at 553.0 and 333.5, so 0.2 units are cut on the right and 0.1 at the bottom, while 0.5 of empty margin is added left and top. The 1.3.1 release writes the same viewBox. Root cause not yet found.
 
 ## release.sh faults
 
