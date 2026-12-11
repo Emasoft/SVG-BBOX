@@ -19,6 +19,8 @@ const { consumeBackendFlags } = require('./lib/browser-backend.cjs');
 // resulting bbox describes that frame instead of the full PROSKENION
 // boundary the SMIL timeline would visit across all frames.
 const { extractFbfFrame } = require('./lib/fbf.cjs');
+// SECURITY: Import security utilities
+const { validateFilePath, readSVGFileSafe } = require('./lib/security-utils.cjs');
 
 // Import CLI utilities including shared JSON output function
 // WHY: writeJSONOutput centralizes JSON output handling (DRY principle)
@@ -80,6 +82,7 @@ const helpFormatter = require('./lib/help-formatter.cjs');
  * @property {number | null} [fbfFrame] - 1-based FBF.SVG frame number to pin before computation
  * @property {boolean} [verbose] - Whether to print FBF pin info
  * @property {boolean} [quiet] - Whether to suppress FBF pin info
+ * @property {string[] | null} [allowedDirs] - Directories the input may be read from (default CWD; null = any)
  */
 
 /**
@@ -91,6 +94,8 @@ const helpFormatter = require('./lib/help-formatter.cjs');
  * @property {boolean} quiet - Minimal output mode (only bbox values)
  * @property {boolean} verbose - Verbose output mode (detailed progress)
  * @property {number | null} fbfFrame - 1-based FBF.SVG frame number to pin before computation
+ * @property {string | null} allowPaths - Comma-separated extra directories to read input from
+ * @property {boolean} trustedMode - Disable the input path restriction
  */
 
 /**
@@ -105,8 +110,21 @@ async function getBBoxWithChrome(options) {
     margin,
     fbfFrame = null,
     verbose = false,
-    quiet = false
+    quiet = false,
+    allowedDirs
   } = options;
+
+  // SECURITY (TRDD-I150R53Z): same input rule as sbb-getbbox: a .svg file inside the current
+  // directory, unless --allow-paths / --trusted-mode widen allowedDirs (undefined = CWD only).
+  // Checked and read before the browser starts.
+  const safePath = validateFilePath(inputFile, {
+    allowedDirs,
+    requiredExtensions: ['.svg'],
+    mustExist: true
+  });
+  // WHY `let`: --fbf-frame N rewrites the markup before we hand it to
+  // the Chrome page, so svgContent must be reassignable.
+  let svgContent = readSVGFileSafe(safePath, { allowedDirs });
 
   const browser = await launchOrConnect({
     headless: true,
@@ -118,11 +136,6 @@ async function getBBoxWithChrome(options) {
   let page = null;
   try {
     page = await browser.newPage();
-
-    // Read the SVG file
-    // WHY `let`: --fbf-frame N rewrites the markup before we hand it to
-    // the Chrome page, so svgContent must be reassignable.
-    let svgContent = fs.readFileSync(inputFile, 'utf-8');
 
     // FBF.SVG: pin a specific frame BEFORE the SVG is loaded into Chrome
     // so .getBBox() describes that single frame instead of the union the
@@ -438,6 +451,22 @@ function printHelp() {
           name: 'verbose',
           type: 'boolean',
           description: 'Show detailed progress information for long batch runs.'
+        },
+        {
+          name: 'allow-paths',
+          type: 'string',
+          valueLabel: '<dir1,dir2,...>',
+          description:
+            'Permit reading input files in additional directories (comma-separated). ' +
+            'By default only the current working directory is allowed.',
+          advanced: true
+        },
+        {
+          name: 'trusted-mode',
+          type: 'boolean',
+          description:
+            'Disable the input path restriction. USE WITH CAUTION: allows reading any file.',
+          advanced: true
         }
       ],
       fbf: {
@@ -452,8 +481,13 @@ function printHelp() {
       },
       // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
-        [0, 'Success; a file that cannot be measured is shown as "error:", exit stays 0'],
-        [1, 'Invalid argument, file not found, or runtime error']
+        [0, 'Success: every requested bbox was measured'],
+        [
+          1,
+          'A bbox could not be measured (shown as "ERROR:"), invalid argument, file not found, ' +
+            'or runtime error'
+        ],
+        [10, 'Input path outside the allowed directories, or not a .svg file']
       ],
       notes:
         'sbb-chrome-getbbox returns the geometric bbox computed by the browser ' +
@@ -494,7 +528,9 @@ function parseArgs(argv) {
     elementIds: [],
     quiet: false,
     verbose: false,
-    fbfFrame: null
+    fbfFrame: null,
+    allowPaths: null,
+    trustedMode: false
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -538,6 +574,15 @@ function parseArgs(argv) {
           }
           options.json = next;
           useNext();
+          break;
+        case 'allow-paths':
+          // WHY: Allow input files in additional directories beyond CWD
+          options.allowPaths = next || null;
+          useNext();
+          break;
+        case 'trusted-mode':
+          // WHY: Disable the input path restriction (use with caution)
+          options.trustedMode = true;
           break;
         case 'quiet':
           // WHY: Minimal output mode - only prints bounding box values
@@ -621,7 +666,17 @@ async function main() {
     // bbox computation. null means "no pinning, use the SVG as-is".
     fbfFrame: options.fbfFrame,
     verbose: options.verbose,
-    quiet: options.quiet
+    quiet: options.quiet,
+    // WHY: null skips the directory check (--trusted-mode); --allow-paths adds to the CWD.
+    allowedDirs: options.trustedMode
+      ? null
+      : [
+          process.cwd(),
+          ...(options.allowPaths ?? '')
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean)
+        ]
   });
 
   // WHY: Verbose mode confirms browser completed successfully
@@ -634,6 +689,13 @@ async function main() {
     saveJSON(result, options.json);
   } else {
     printResults(result, options.quiet);
+  }
+
+  // WHY (TRDD-I150R53Z): a script must be able to tell that a measurement failed. An entry is
+  // an { error } object, or a bare string when the whole file failed ("No SVG element found").
+  // exitCode (not process.exit) so the output written above still drains.
+  if (Object.values(result.results).some((r) => typeof r === 'string' || 'error' in r)) {
+    process.exitCode = 1;
   }
 }
 

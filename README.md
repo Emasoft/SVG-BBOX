@@ -390,9 +390,14 @@ Every tool also exposes:
     20 input file not found, 1 an error with no mapped code. An unknown flag
     exits 1 in `sbb-getbbox` and 10 in `sbb-fix-viewbox`; `sbb-svg2png` only
     warns about it and `sbb-test` ignores it.
-  - `sbb-extract`, `sbb-chrome-extract`: 0 success, 1 any error.
-  - `sbb-chrome-getbbox`: 0 success, 1 invalid argument or missing file; a file
-    that cannot be measured is printed as `error:` and the exit code stays 0.
+  - `sbb-extract`: 0 success, 1 any error.
+  - `sbb-chrome-extract`: 0 success, 10 input or batch file outside the allowed
+    directories (or input not a `.svg` file), 1 any other error. In `--batch`
+    mode a failed entry is printed and the exit code stays 0.
+  - `sbb-chrome-getbbox`: 0 every requested bbox was measured, 10 input outside
+    the allowed directories (or not a `.svg` file), 1 a bbox could not be
+    measured (printed as `ERROR:`), invalid argument, missing file or runtime
+    error.
   - The other codes a thrown error can map to are in `EXIT_CODES`
     (`lib/security-utils.cjs`), applied by `getExitCode()` in
     `lib/cli-utils.cjs`.
@@ -433,12 +438,15 @@ browser. Alternatively, you can use your system Chrome by setting the
 - Platform-specific commands handled automatically (Chrome detection, file
   opening)
 - Works with file paths containing spaces on all platforms
-- `sbb-getbbox`, `sbb-svg2png`, `sbb-fix-viewbox`, `sbb-extract`, `sbb-test` and
-  `sbb-compare` read input files only from inside the current directory or one
-  of its subfolders; any other path, absolute or relative, fails with
-  `File path outside allowed directories`. Only `sbb-svg2png` and `sbb-compare`
-  accept `--allow-paths <dirs>` or `--trusted-mode` to read from elsewhere.
-  `sbb-chrome-getbbox` and `sbb-chrome-extract` do not apply this check today.
+- `sbb-getbbox`, `sbb-svg2png`, `sbb-fix-viewbox`, `sbb-extract`, `sbb-test`,
+  `sbb-compare`, `sbb-chrome-getbbox` and `sbb-chrome-extract` read input files
+  only from inside the current directory or one of its subfolders; any other
+  path, absolute or relative, fails with
+  `File path outside allowed directories`. Only `sbb-svg2png`, `sbb-compare`,
+  `sbb-chrome-getbbox` and `sbb-chrome-extract` accept `--allow-paths <dirs>`
+  (comma-separated extra directories) or `--trusted-mode` (no restriction) to
+  read from elsewhere, for example
+  `sbb-chrome-getbbox /tmp/art/logo.svg --allow-paths /tmp/art`.
 - Pure Node.js CLI tools (no bash scripts required)
 
 **Platform-specific notes:**

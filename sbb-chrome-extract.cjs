@@ -26,6 +26,7 @@
  * @property {number|null} width - Exact PNG width in pixels (optional)
  * @property {number|null} height - Exact PNG height in pixels (optional)
  * @property {number|null} [fbfFrame] - 1-based FBF.SVG frame number to pin before extraction
+ * @property {string[]|null} [allowedDirs] - Directories the input may be read from (default CWD; null = any)
  */
 
 /**
@@ -52,6 +53,8 @@
  * @property {boolean} quiet - Minimal output mode (only essential info)
  * @property {boolean} verbose - Detailed progress information
  * @property {number|null} fbfFrame - 1-based FBF.SVG frame number to pin before extraction
+ * @property {string|null} allowPaths - Comma-separated extra directories to read input from
+ * @property {boolean} trustedMode - Disable the input path restriction
  */
 
 /**
@@ -78,7 +81,12 @@ const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
 const { consumeBackendFlags } = require('./lib/browser-backend.cjs');
 const { printError, printSuccess, printInfo, printBanner, runCLI } = require('./lib/cli-utils.cjs');
 // SECURITY: Import security utilities
-const { SHELL_METACHARACTERS, SVGBBoxError } = require('./lib/security-utils.cjs');
+const {
+  SHELL_METACHARACTERS,
+  SVGBBoxError,
+  validateFilePath,
+  readSVGFileSafe
+} = require('./lib/security-utils.cjs');
 
 // FBF.SVG (Frame-By-Frame SVG, https://github.com/Emasoft/svg2fbf) helper.
 // Used by --fbf-frame N to pin PROSKENION to a specific frame so the
@@ -134,8 +142,21 @@ async function extractWithGetBBox(options) {
     scale,
     width,
     height,
-    fbfFrame = null
+    fbfFrame = null,
+    allowedDirs
   } = options;
+
+  // SECURITY (TRDD-I150R53Z): same input rule as sbb-getbbox: a .svg file inside the current
+  // directory, unless --allow-paths / --trusted-mode widen allowedDirs (undefined = CWD only).
+  // Checked and read before the browser starts.
+  const safePath = validateFilePath(inputFile, {
+    allowedDirs,
+    requiredExtensions: ['.svg'],
+    mustExist: true
+  });
+  // WHY `let`: --fbf-frame N rewrites the markup before we hand it to
+  // the Chrome page, so svgContent must be reassignable.
+  let svgContent = readSVGFileSafe(safePath, { allowedDirs });
 
   const browser = await launchOrConnect({
     headless: true,
@@ -147,11 +168,6 @@ async function extractWithGetBBox(options) {
   let page = null;
   try {
     page = await browser.newPage();
-
-    // Read the SVG file
-    // WHY `let`: --fbf-frame N rewrites the markup before we hand it to
-    // the Chrome page, so svgContent must be reassignable.
-    let svgContent = fs.readFileSync(inputFile, 'utf-8');
 
     // FBF.SVG: pin a specific frame BEFORE the SVG is loaded into Chrome
     // so the extracted element/SVG reflects that single frame instead of
@@ -542,6 +558,22 @@ function printHelp() {
             'hex string (#RRGGBB), or an rgba() expression.',
           default: 'transparent',
           advanced: true
+        },
+        {
+          name: 'allow-paths',
+          type: 'string',
+          valueLabel: '<dir1,dir2,...>',
+          description:
+            'Permit reading input and batch files in additional directories (comma-separated). ' +
+            'By default only the current working directory is allowed.',
+          advanced: true
+        },
+        {
+          name: 'trusted-mode',
+          type: 'boolean',
+          description:
+            'Disable the input path restriction. USE WITH CAUTION: allows reading any file.',
+          advanced: true
         }
       ],
       batch: {
@@ -571,8 +603,9 @@ function printHelp() {
       },
       // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
-        [0, 'Success — extraction completed'],
-        [1, 'Any error (invalid argument, file not found, element not found, runtime failure)']
+        [0, 'Success. In --batch mode also when some entries failed (each failure is printed)'],
+        [1, 'Invalid argument, file not found, element not found, or runtime failure'],
+        [10, 'Input or batch file outside the allowed directories, or input not a .svg file']
       ],
       notes:
         'COMPARISON NOTES: Chrome .getBBox() uses geometric calculations based on element ' +
@@ -594,15 +627,18 @@ function printHelp() {
  * - Lines starting with # are comments
  *
  * @param {string} batchFilePath - Path to batch file
+ * @param {string[]|null} allowedDirs - Directories it may be read from (null = any)
  * @returns {BatchEntry[]} Array of batch entries
  */
-function readBatchFile(batchFilePath) {
+function readBatchFile(batchFilePath, allowedDirs) {
   // Check batch file exists
   if (!fs.existsSync(batchFilePath)) {
     throw new SVGBBoxError(`Batch file not found: ${batchFilePath}`);
   }
 
-  const content = fs.readFileSync(batchFilePath, 'utf-8');
+  // SECURITY (TRDD-I150R53Z): the batch file is an input too, so the same directory rule applies
+  const safeBatchPath = validateFilePath(batchFilePath, { allowedDirs, mustExist: true });
+  const content = fs.readFileSync(safeBatchPath, 'utf-8');
   const lines = content
     .split('\n')
     .map((line) => line.trim())
@@ -704,7 +740,9 @@ function parseArgs(argv) {
     input: undefined,
     quiet: false,
     verbose: false,
-    fbfFrame: null
+    fbfFrame: null,
+    allowPaths: null,
+    trustedMode: false
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -785,6 +823,15 @@ function parseArgs(argv) {
           useNext();
           break;
         }
+        case 'allow-paths':
+          // WHY: Allow input files in additional directories beyond CWD
+          options.allowPaths = next || null;
+          useNext();
+          break;
+        case 'trusted-mode':
+          // WHY: Disable the input path restriction (use with caution)
+          options.trustedMode = true;
+          break;
         case 'background':
           options.background = next || 'transparent';
           useNext();
@@ -900,9 +947,20 @@ async function main() {
   // WHY: Print banner unless quiet mode
   printBanner('sbb-chrome-extract', { quiet: options.quiet, json: false });
 
+  // WHY: null skips the directory check (--trusted-mode); --allow-paths adds to the CWD.
+  const allowedDirs = options.trustedMode
+    ? null
+    : [
+        process.cwd(),
+        ...(options.allowPaths ?? '')
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean)
+      ];
+
   // BATCH MODE
   if (options.batch) {
-    const entries = readBatchFile(options.batch);
+    const entries = readBatchFile(options.batch, allowedDirs);
     /** @type {BatchResult[]} */
     const results = [];
 
@@ -939,7 +997,8 @@ async function main() {
           background: options.background,
           scale: options.scale,
           width: options.width,
-          height: options.height
+          height: options.height,
+          allowedDirs
         };
 
         await extractWithGetBBox(extractOptions);
@@ -1012,7 +1071,8 @@ async function main() {
     // extraction. null means "no pinning, use the SVG as-is". Batch mode
     // is rejected upstream in parseArgs(), so this only applies to
     // single-file extraction.
-    fbfFrame: options.fbfFrame
+    fbfFrame: options.fbfFrame,
+    allowedDirs
   };
 
   // Run extraction
