@@ -120,7 +120,7 @@ describe('HTML Preview Rendering - Critical Bug Fixes', () => {
 
   afterAll(async () => {
     // WHY NOT close browser: The shared browser is managed by browser-test.js
-    // and cleaned up automatically by global-teardown.js when all tests complete.
+    // and closed by the teardown that global-setup.js returns when all tests complete.
     // Closing here would break other tests that share the same browser instance.
   });
 
