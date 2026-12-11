@@ -616,8 +616,23 @@ describe('sbb-fix-viewbox CLI Integration Tests', () => {
 
       const attrs = await parseSvgAttributes(outputPath);
       expect(attrs.viewBox).toBeTruthy();
-      // Account for rendering tolerance (~0.2px variance)
-      expect(attrs.viewBox).toMatch(/^-?[\d.]+\s+-?[\d.]+\s+375[\d.]*\s+812[\d.]*$/);
+      // Since TRDD-HYW6HHP5 edges are rounded outward to the 0.5 grid, so the viewBox must
+      // cover the drawing (0..375 x 0..812) with each edge at most 0.6 outside. The old
+      // regex (height 812.x only) encoded the old box: measured output "0 -0.5 375 813"
+      // means a measured bottom past 812, which the old box (bottom -0.5 + 812.5 = 812) cut.
+      const [vbX, vbY, vbW, vbH] = String(attrs.viewBox)
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number);
+      expect(vbX).toBeLessThanOrEqual(0);
+      expect(vbY).toBeLessThanOrEqual(0);
+      expect(vbX + vbW).toBeGreaterThanOrEqual(375);
+      // Strictly greater: the measured bottom is 812.08, and the old box ended at 812.
+      expect(vbY + vbH).toBeGreaterThan(812);
+      expect(0 - vbX).toBeLessThanOrEqual(0.6);
+      expect(0 - vbY).toBeLessThanOrEqual(0.6);
+      expect(vbX + vbW - 375).toBeLessThanOrEqual(0.6);
+      expect(vbY + vbH - 812).toBeLessThanOrEqual(0.6);
       expect(attrs.width).toBe('375');
       expect(attrs.height).toBe('812');
     });

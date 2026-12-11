@@ -604,24 +604,63 @@ ${sanitizedSvg}
 
       const full = both.full; // {x,y,width,height} in SVG user units
 
-      // IDEMPOTENCY FIX 2026-01-06: Conservative rounding for stable viewBox values
-      // WHY: The pixel-based bbox detection has sub-pixel variations (~0.01-0.1 units)
-      // caused by text rendering differences when viewBox changes.
-      // PROBLEM: Without rounding, running sbb-fix-viewbox multiple times produces
-      // diverging values: -0.0608 → -0.0679 → -0.0114 → -0.0375 (never converges)
-      // SOLUTION: Use conservative rounding to 0.5 increments that ensures content is captured:
-      //   - x,y: floor to 0.5 (round toward more negative = includes more content on left/top)
-      //   - width,height: ceil to 0.5 (round up = includes more content on right/bottom)
-      // WHY 0.5 INSTEAD OF 0.1: Rounding to 0.1 still oscillated at boundaries (e.g., 553.19↔553.25)
-      // because the sub-pixel variations (~0.06) crossed the 0.1 boundary. The 0.5 buffer absorbs this.
-      // This creates a stable "expanded envelope" that absorbs sub-pixel variations
-      // RESULT: Idempotent algorithm - same input produces same output
+      // VIEWBOX ROUNDING (TRDD-HYW6HHP5; replaces the IDEMPOTENCY FIX of 2026-01-06)
+      // WHY ROUND AT ALL: the pixel-based bbox detection has sub-pixel variations (~0.01-0.2
+      // units) caused by text rendering differences when the viewBox changes. Unrounded,
+      // repeated runs diverge: -0.0608 → -0.0679 → -0.0114 → -0.0375 (never converges).
+      // WHY 0.5 AND NOT 0.1: rounding to 0.1 still oscillated at boundaries (e.g. 553.19↔553.25)
+      // because the variations (~0.06) crossed the 0.1 boundary. The 0.5 grid absorbs them.
+      // RULE 1, EDGES ARE ROUNDED OUTWARD: left/top are floored and right/bottom are ceiled to
+      // the 0.5 grid, then width = right - left and height = bottom - top.
+      // WHY: the old code floored x,y and ceiled width,height independently, so the right/bottom
+      // edge (x + width) could fall short of the drawing and clip it: x 10.4 → 10 and
+      // width 50.4 → 50.5 gave right 60.5 < 60.8.
+      // RULE 2, HYSTERESIS UNDER --force: an edge of the old viewBox that lies on the 0.5 grid,
+      // still covers the measured drawing, and is at most 0.5 outside the freshly rounded edge
+      // is kept instead of the fresh edge.
+      // WHY: the measured edge depends on the input viewBox, so an edge close to a grid line can
+      // cross it from one run to the next (measured: top -0.0008 → +0.0050), and plain rounding
+      // then flips between two values on every run. Keeping a still-covering old edge makes
+      // repeated --force runs on their own output stop changing. It cannot clip: a kept edge
+      // must cover the measured edge.
       const floorHalf = (/** @type {number} */ v) => Math.floor(v * 2) / 2;
       const ceilHalf = (/** @type {number} */ v) => Math.ceil(v * 2) / 2;
-      full.x = floorHalf(full.x);
-      full.y = floorHalf(full.y);
-      full.width = ceilHalf(full.width);
-      full.height = ceilHalf(full.height);
+      const rawLeft = full.x;
+      const rawTop = full.y;
+      const rawRight = full.x + full.width;
+      const rawBottom = full.y + full.height;
+      let left = floorHalf(rawLeft);
+      let top = floorHalf(rawTop);
+      let right = ceilHalf(rawRight);
+      let bottom = ceilHalf(rawBottom);
+      // Read the old viewBox here: step 2 below removes it under --force.
+      const oldViewBoxAttr = svg.getAttribute('viewBox');
+      if (forceRegenerate && oldViewBoxAttr) {
+        const nums = oldViewBoxAttr
+          .trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        const [oldX = 0, oldY = 0, oldWidth = 0, oldHeight = 0] = nums;
+        if (nums.length === 4 && nums.every(Number.isFinite) && oldWidth > 0 && oldHeight > 0) {
+          const oldLeft = oldX;
+          const oldTop = oldY;
+          const oldRight = oldX + oldWidth;
+          const oldBottom = oldY + oldHeight;
+          const onGrid = (/** @type {number} */ v) => Number.isInteger(v * 2);
+          if (onGrid(oldLeft) && oldLeft <= rawLeft && left - oldLeft <= 0.5) left = oldLeft;
+          if (onGrid(oldTop) && oldTop <= rawTop && top - oldTop <= 0.5) top = oldTop;
+          if (onGrid(oldRight) && oldRight >= rawRight && oldRight - right <= 0.5) {
+            right = oldRight;
+          }
+          if (onGrid(oldBottom) && oldBottom >= rawBottom && oldBottom - bottom <= 0.5) {
+            bottom = oldBottom;
+          }
+        }
+      }
+      full.x = left;
+      full.y = top;
+      full.width = right - left;
+      full.height = bottom - top;
 
       // 2) FORCE MODE: Save original dimensions, then remove viewBox only
       // WHY: Force mode should regenerate viewBox from visual content

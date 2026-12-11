@@ -709,11 +709,18 @@ ${sanitizedSvg}
         const output = {};
         const options = { mode, coarseFactor: 3, fineFactor: 24, useLayoutScale: true };
 
-        // IDEMPOTENCY FIX 2026-01-06: Conservative rounding for stable bbox values
-        // WHY: Absorbs sub-pixel variations from text rendering differences
-        // MATCHES: sbb-fix-viewbox.cjs rounding for consistent results
-        // x,y: floor to 0.5 (expand left/top), width/height: ceil to 0.5 (expand right/bottom)
-        // WHY 0.5: Rounding to 0.1 oscillated at boundaries; 0.5 buffer absorbs variations
+        // BBOX ROUNDING (TRDD-HYW6HHP5; replaces the IDEMPOTENCY FIX of 2026-01-06)
+        // WHY ROUND AT ALL: absorbs sub-pixel variations (~0.01-0.2 units) from text
+        // rendering differences, so repeated runs give the same numbers.
+        // WHY 0.5 AND NOT 0.1: rounding to 0.1 oscillated at boundaries; the 0.5 grid absorbs them.
+        // EDGES ARE ROUNDED OUTWARD: left/top floored and right/bottom ceiled to the 0.5 grid,
+        // width = right - left, height = bottom - top.
+        // WHY: the old code floored x,y and ceiled width,height independently, so the
+        // right/bottom edge (x + width) could fall short of the drawing: x 10.4 → 10 and
+        // width 50.4 → 50.5 gave right 60.5 < 60.8.
+        // MATCHES a fresh sbb-fix-viewbox pass only. sbb-fix-viewbox --force may keep an old
+        // viewBox edge up to 0.5 outside the fresh one (its hysteresis rule), and this tool
+        // has no such rule, so on a --force output the two can differ by 0.5 per edge.
         const floorHalf = (/** @type {number} */ v) => Math.floor(v * 2) / 2;
         const ceilHalf = (/** @type {number} */ v) => Math.ceil(v * 2) / 2;
 
@@ -730,8 +737,8 @@ ${sanitizedSvg}
             output['WHOLE CONTENT'] = {
               x: floorHalf(bbox.x),
               y: floorHalf(bbox.y),
-              width: ceilHalf(bbox.width),
-              height: ceilHalf(bbox.height)
+              width: ceilHalf(bbox.x + bbox.width) - floorHalf(bbox.x),
+              height: ceilHalf(bbox.y + bbox.height) - floorHalf(bbox.y)
             };
           }
         } else {
@@ -751,8 +758,8 @@ ${sanitizedSvg}
               output[id] = {
                 x: floorHalf(bbox.x),
                 y: floorHalf(bbox.y),
-                width: ceilHalf(bbox.width),
-                height: ceilHalf(bbox.height)
+                width: ceilHalf(bbox.x + bbox.width) - floorHalf(bbox.x),
+                height: ceilHalf(bbox.y + bbox.height) - floorHalf(bbox.y)
               };
             } else {
               output[id] = { error: 'No visible pixels' };

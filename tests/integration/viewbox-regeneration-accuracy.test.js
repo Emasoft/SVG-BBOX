@@ -10,15 +10,17 @@
  * 1. Takes an SVG file
  * 2. Creates an exact duplicate (should be 0% difference)
  * 3. Forces viewBox regeneration on the duplicate using sbb-fix-viewbox --force
- * 4. Compares original vs regenerated using sbb-compare
- * 5. Expects 0% difference (same visual content should produce same rendering)
+ * 4. Checks that the regenerated viewBox covers the drawing extent measured in a
+ *    browser, each edge at most a small tolerance outside it (TRDD-HYW6HHP5;
+ *    sbb-compare cannot compare original and regenerated: their aspect ratios differ)
  *
- * CURRENT BEHAVIOR (BUG):
+ * HISTORICAL BEHAVIOR (BUG, as first found):
  * - Duplicate vs duplicate: 0% difference ✓
  * - Original vs force-regenerated: 75-95% difference ✗
  *
- * EXPECTED BEHAVIOR (CORRECT):
- * - Both comparisons should be 0% difference
+ * CHECKED NOW:
+ * - Original vs duplicate: 0% difference (sbb-compare)
+ * - Regenerated viewBox covers the browser-measured drawing extent (no sbb-compare)
  *
  * POSSIBLE ROOT CAUSES:
  * 1. SvgVisualBBox.getSvgElementVisibleAndFullBBoxes() returns incorrect bbox
@@ -38,6 +40,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { JSDOM } from 'jsdom';
 // NOTE: os.tmpdir() NOT used - we use project-relative temp dir for security
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
 
@@ -50,16 +53,22 @@ const testIfEnabled = process.env.ENABLE_VIEWBOX_ACCURACY_TEST ? it : it.skip;
 
 describe('ViewBox Regeneration Accuracy (Critical Bug Discovery)', () => {
   let tempDir;
+  // extent: drawing extent measured in a browser render (TRDD-HYW6HHP5).
+  // tolerance: how far outside that extent each regenerated viewBox edge may lie.
   const testSvgs = [
     {
       name: 'alignment_table',
       path: 'assets/alignment_table_svg_preserveAspectRatio_attribute_diagram.svg',
-      description: 'Alignment table diagram with 100% dimensions'
+      description: 'Alignment table diagram with 100% dimensions',
+      extent: { left: 0, top: 0, right: 553.2, bottom: 333.6 },
+      tolerance: 0.6
     },
     {
       name: 'text_to_path',
       path: 'assets/test_text_to_path_advanced.svg',
-      description: 'Text-to-path SVG with complex layout'
+      description: 'Text-to-path SVG with complex layout',
+      extent: { left: -804.4, top: 0, right: 1528, bottom: 2892.8 },
+      tolerance: 1.0
     }
   ];
 
@@ -146,66 +155,38 @@ describe('ViewBox Regeneration Accuracy (Critical Bug Discovery)', () => {
       });
 
       testIfEnabled(
-        'should show acceptable difference between original and regenerated (< 15% tolerance)',
+        'should write a regenerated viewBox that covers the drawing (browser-measured extent)',
         () => {
-          // CRITICAL: Use --resolution nominal for fair comparison
-          // The 'viewbox' mode (default) uses each SVG's viewBox dimensions for rendering,
-          // which causes different render sizes when viewBox values differ.
-          // 'nominal' mode uses the same fixed dimensions for both SVGs.
-          const result = spawnSync(
-            'node',
-            [
-              'sbb-compare.cjs',
-              originalPath,
-              regeneratedPath,
-              '--resolution',
-              'nominal',
-              '--out-diff',
-              path.join(tempDir, `${svg.name}_regenerated_diff.png`)
-            ],
-            {
-              cwd: process.cwd(),
-              encoding: 'utf8',
-              timeout: CLI_EXEC_TIMEOUT
-            }
-          );
+          // WHY NO sbb-compare HERE (TRDD-HYW6HHP5): original and regenerated differ in aspect
+          // ratio, so sbb-compare aborts on the aspect check and reports 100% without
+          // comparing any pixel; a "<5%" or ">50%" expectation then passes or fails for any
+          // viewBox. Instead check the regenerated root viewBox against the drawing extent
+          // measured in a browser (svg.extent), allowing each edge at most svg.tolerance
+          // outside it. Covering = no clip; the tolerance bounds the 0.5-grid rounding.
+          const content = fs.readFileSync(regeneratedPath, 'utf8');
+          const dom = new JSDOM(content, { contentType: 'image/svg+xml' });
+          const viewBox = dom.window.document.documentElement.getAttribute('viewBox');
+          expect(viewBox).toBeTruthy();
 
-          expect(result.status).toBe(0);
+          const [x, y, width, height] = String(viewBox)
+            .trim()
+            .split(/[\s,]+/)
+            .map(Number);
+          const left = x;
+          const top = y;
+          const right = x + width;
+          const bottom = y + height;
+          console.log(`    Regenerated viewBox: "${viewBox}" (right ${right}, bottom ${bottom})`);
 
-          // Extract difference percentage
-          const diffMatch = result.stdout.match(/Difference:\s+(\d+\.?\d*)%/);
-          expect(diffMatch).not.toBeNull();
-
-          const diffPercentage = parseFloat(diffMatch[1]);
-
-          console.log(`    → Original vs regenerated: ${diffPercentage}% difference`);
-
-          // FIXES APPLIED (2026-01-05):
-          // 1. sbb-fix-viewbox now preserves percentage dimensions (100% → 100%)
-          // 2. Test now uses --resolution nominal for fair comparison
-          //
-          // Remaining difference due to:
-          // - ViewBox origin shift (original may have manual padding)
-          // - Font rendering differences (cross-platform tolerance: 4px)
-          if (svg.name === 'alignment_table') {
-            // FIXED: Was 24% (viewbox mode) → ~2% (nominal mode)
-            // The ~2% difference is from viewBox origin shift:
-            // Original: -0.084, -0.146 (manual padding)
-            // Regenerated: -0.004, -0.001 (tight to content)
-            expect(diffPercentage).toBeLessThan(5);
-            console.log(`    ✓ PASSED: ${diffPercentage}% difference (< 5% tolerance)`);
-          } else if (svg.name === 'text_to_path') {
-            // This SVG has content at negative coordinates (x: -804)
-            // Original viewBox starts at 0,0, clipping content
-            // Regenerated viewBox correctly captures all content
-            // Large difference is EXPECTED - original is broken
-            expect(diffPercentage).toBeGreaterThan(50);
-            console.log(`    ⚠ EXPECTED: ${diffPercentage}% (original SVG clips content)`);
-          }
-
-          // Perfect 0% match is not achievable because --force regenerates
-          // viewBox from visual content, which may differ from original's
-          // manually-set viewBox values
+          const { extent, tolerance } = svg;
+          expect(left).toBeLessThanOrEqual(extent.left);
+          expect(top).toBeLessThanOrEqual(extent.top);
+          expect(right).toBeGreaterThanOrEqual(extent.right);
+          expect(bottom).toBeGreaterThanOrEqual(extent.bottom);
+          expect(extent.left - left).toBeLessThanOrEqual(tolerance);
+          expect(extent.top - top).toBeLessThanOrEqual(tolerance);
+          expect(right - extent.right).toBeLessThanOrEqual(tolerance);
+          expect(bottom - extent.bottom).toBeLessThanOrEqual(tolerance);
         }
       );
 
