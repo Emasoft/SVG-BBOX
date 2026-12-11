@@ -238,8 +238,8 @@ function printHelp() {
       },
       // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
-        [0, 'Success — SVG was fixed'],
-        [1, 'Runtime error'],
+        [0, 'Success — SVG was fixed (with --batch: every file was fixed)'],
+        [1, 'Runtime error; with --batch, one or more files failed (all files are still tried)'],
         [10, 'Invalid argument: unknown option, or input path outside the allowed dirs'],
         [20, 'Input file not found']
       ],
@@ -941,6 +941,10 @@ async function main() {
     } else {
       // WHY: Always show warnings about failures
       logWarning(`Batch complete with errors: ${successful} succeeded, ${failed} failed.`);
+      // WHY (TRDD-HYW6HHP5): every file has been tried by now, so a script must be able
+      // to tell that some failed; this used to exit 0 and only warn. exitCode, not
+      // process.exit, so the output written above still drains (as sbb-chrome-extract).
+      process.exitCode = 1;
     }
 
     return;

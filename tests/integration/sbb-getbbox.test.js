@@ -594,6 +594,44 @@ describe('sbb-getbbox CLI Integration Tests', () => {
         expect(lines.length).toBeGreaterThanOrEqual(4); // 4 sprites
       });
     });
+
+    describe('Single-file flags with --dir or --list', () => {
+      // WHY (TRDD-HYW6HHP5): --sprite and --fbf-frame work on one file only, and
+      // --dir/--list used to drop them without a word, so the user got numbers for
+      // something they did not ask for. Each pairing must now stop with an error
+      // that names both flags. The inputs are valid, so the old behaviour exits 0
+      // and these tests fail for the right reason.
+      it.each([
+        ['--dir', '--sprite', []],
+        ['--dir', '--fbf-frame', ['2']],
+        ['--list', '--sprite', []],
+        ['--list', '--fbf-frame', ['2']]
+      ])('should reject %s combined with %s', async (batchFlag, singleFlag, singleValue) => {
+        const svgPath = path.join(tempDir, 'single.svg');
+        await fs.writeFile(
+          svgPath,
+          '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" fill="red"/></svg>',
+          'utf8'
+        );
+        const listPath = path.join(tempDir, 'inputs.txt');
+        await fs.writeFile(listPath, `${svgPath}\n`, 'utf8');
+        const batchValue = batchFlag === '--dir' ? tempDir : listPath;
+
+        const error = await execFileAsync(
+          'node',
+          ['sbb-getbbox.cjs', batchFlag, batchValue, singleFlag, ...singleValue],
+          { cwd: projectRoot, timeout: CLI_EXEC_TIMEOUT }
+        ).then(
+          () => null,
+          (err) => err
+        );
+
+        expect(error).not.toBeNull();
+        expect(error.code).toBe(10);
+        expect(error.stderr).toContain(batchFlag);
+        expect(error.stderr).toContain(singleFlag);
+      });
+    });
   });
 
   describe('Real-world scenarios', () => {

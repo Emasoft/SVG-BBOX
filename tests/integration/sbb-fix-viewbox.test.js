@@ -472,6 +472,37 @@ describe('sbb-fix-viewbox CLI Integration Tests', () => {
       // Should regenerate viewBox to full drawing bbox (0,0,200,200)
       expect(attrs.viewBox).toMatch(/0\s+0\s+200\s+200/);
     });
+
+    it('should process every file and then exit 1 when a batch entry fails', async () => {
+      // WHY (TRDD-HYW6HHP5): --batch used to exit 0 even when files failed, so a
+      // script could not tell. The failing entry comes FIRST so the good file's
+      // output proves the run went on to the end instead of stopping at the error.
+      const missingSvg = path.join(tempDir, 'batch_missing.svg');
+      const goodSvg = path.join(tempDir, 'batch_good.svg');
+      await fs.writeFile(
+        goodSvg,
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="100" height="100" fill="red"/></svg>',
+        'utf8'
+      );
+
+      const batchFile = path.join(tempDir, 'batch_with_failure.txt');
+      await fs.writeFile(batchFile, `${missingSvg}\n${goodSvg}`, 'utf8');
+
+      const error = await execFileAsync('node', ['sbb-fix-viewbox.cjs', '--batch', batchFile], {
+        cwd: projectRoot,
+        timeout: CLI_EXEC_TIMEOUT
+      }).then(
+        () => null,
+        (err) => err
+      );
+
+      expect(error).not.toBeNull();
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain('batch_missing.svg');
+
+      const attrs = await parseSvgAttributes(path.join(tempDir, 'batch_good_fixed.svg'));
+      expect(attrs.viewBox).toBeTruthy();
+    });
   });
 
   describe('--auto-open option', () => {

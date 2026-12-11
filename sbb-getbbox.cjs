@@ -229,7 +229,8 @@ const argParser = createArgParser({
         'requires one of: 3+ direct children in the root <svg> with similar ' +
         'sizes (CV < 0.3), common ID prefixes (icon-, sprite-, symbol-, glyph-), ' +
         'or a grid arrangement. Combine with --ignore-vbox if individual ' +
-        'sprites extend beyond the parent viewBox.',
+        'sprites extend beyond the parent viewBox. Single file only: an ' +
+        'error with --dir or --list.',
       type: 'boolean'
     },
     {
@@ -263,9 +264,11 @@ const argParser = createArgParser({
       alias: 'j',
       valueLabel: '[path|-]',
       description:
-        'Emit JSON instead of human-readable text. With no value an auto-named ' +
-        'file is created next to the input; with a path the report is saved ' +
-        'there; with a single dash (-) JSON is written to stdout.',
+        'Emit JSON instead of human-readable text. With no value the JSON is ' +
+        'saved in the current directory as <name>-bbox-<UTC timestamp>.json, ' +
+        'where <name> is the input file, --dir folder or --list file without ' +
+        'its extension; with a path the report is saved there; with a single ' +
+        'dash (-) JSON is written to stdout.',
       type: 'optional-string'
     },
     {
@@ -287,7 +290,7 @@ const argParser = createArgParser({
         'FBF.SVG only: pin frame N (1-based) before measuring. The PROSKENION ' +
         '<use> is rewritten to #FRAMEnnnnn and its <animate> dropped, so the ' +
         'bbox describes that exact frame instead of the union across the ' +
-        'entire SMIL timeline.',
+        'entire SMIL timeline. Single file only: an error with --dir or --list.',
       // WHY type string (TRDD-HYW6HHP5): main() parses it with parseFrameNumberFlag;
       // type number would let parseFloat read "7,23" as 7.
       type: 'string'
@@ -322,7 +325,11 @@ const argParser = createArgParser({
   exitCodes: [
     [0, 'Success'],
     [1, 'Invalid or unknown flag, or runtime error'],
-    [10, 'Invalid argument, e.g. an input path outside the allowed directories'],
+    [
+      10,
+      'Invalid argument, e.g. an input path outside the allowed directories, or ' +
+        '--sprite/--fbf-frame with --dir/--list'
+    ],
     [20, 'Input file not found']
   ],
   minPositional: 0,
@@ -1178,6 +1185,17 @@ async function main() {
     args.flags['fbf-frame'] === undefined
       ? null
       : parseFrameNumberFlag(args.flags['fbf-frame'], '--fbf-frame');
+
+  // WHY (TRDD-HYW6HHP5): --sprite and --fbf-frame act on one file only. --dir and
+  // --list used to drop them without a word, so the user got bboxes they did not ask
+  // for. Stop here, before any file is read or any browser starts, naming both flags.
+  const batchFlag = args.flags.dir ? '--dir' : args.flags.list ? '--list' : null;
+  const singleFlag = args.flags.sprite ? '--sprite' : fbfFrame !== null ? '--fbf-frame' : null;
+  if (batchFlag && singleFlag) {
+    throw new ValidationError(
+      `${singleFlag} cannot be used with ${batchFlag}: ${singleFlag} works on a single file only`
+    );
+  }
 
   // WHY: Print banner before any processing, respecting quiet/json flags
   printBanner('sbb-getbbox', { quiet: args.flags.quiet, json: args.flags.json });

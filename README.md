@@ -390,7 +390,8 @@ Every tool also exposes:
     success, 10 invalid argument (e.g. a path outside the allowed directories),
     20 input file not found, 1 an error with no mapped code. An unknown flag
     exits 1 in `sbb-getbbox` and 10 in `sbb-fix-viewbox`; `sbb-svg2png` only
-    warns about it and `sbb-test` ignores it.
+    warns about it and `sbb-test` ignores it. `sbb-fix-viewbox --batch` exits 1
+    when any file fails, after all the other files have been processed.
   - `sbb-extract`: 0 success, 1 any error.
   - `sbb-chrome-extract`: 0 success, 10 input or batch file outside the allowed
     directories (or input not a `.svg` file), 1 any other error. In `--batch`
@@ -446,6 +447,8 @@ These changes since 1.3.1 can break an existing script or change what you see.
 - `sbb-compare --batch` exits 2 when any pair fails, after every pair has been
   processed; failed pairs are marked `failed: true` in the JSON. It used to
   exit 0. Pairs that only differ are not failures and still exit 0.
+- `sbb-fix-viewbox --batch` exits 1 when any file fails, after all the other
+  files have been processed. It used to exit 0.
 
 ### Command-line flags
 
@@ -465,6 +468,9 @@ These changes since 1.3.1 can break an existing script or change what you see.
   pinned no frame; now each is an error that names the value (`sbb-compare`
   exits 2, `sbb-extract` and `sbb-getbbox` exit 1). Only `sbb-svg2png` takes
   lists and ranges.
+- `sbb-getbbox --sprite` and `sbb-getbbox --fbf-frame` combined with `--dir` or
+  `--list` used to be ignored without a word; now each pairing is an error that
+  names both flags (exit 10), before any browser starts.
 
 ### Input paths
 
@@ -2113,8 +2119,9 @@ Options:
 - `--batch <file.txt>` - One SVG per line, or an input/output pair separated by
   a tab (or by spaces when the line is `a.svg b.svg`); lines starting with `#`
   are comments. A line with only an input writes `<name>_fixed.svg` next to it
-  (`<name>_fixed_1.svg` and so on when that name is taken). The tool exits 0
-  even when some files fail; the summary line counts them.
+  (`<name>_fixed_1.svg` and so on when that name is taken). When a file fails,
+  the tool still tries every other file, then exits 1; the summary line counts
+  the failures.
 - `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG (single file only)
 - `--auto-open` - Open the fixed SVG in a browser (single file only)
 - `--quiet`, `--verbose` - Less or more output
@@ -2157,11 +2164,13 @@ as an unknown flag. Write the leading `-` as a character class instead, e.g.
 node sbb-getbbox.cjs --list <txt-file> [--json [file|-]]
 ```
 
-`--json` with no value writes `<input-name>-bbox-<timestamp>.json` in the
-current directory; `--json -` prints the JSON to stdout. `--sprite` and
-`--fbf-frame` work on a single file only: `--dir` and `--list` ignore them.
-`--list` also ignores a global `--ignore-vbox`; put `--ignore-vbox` on the line
-of each file instead.
+`--json` with no value writes `<name>-bbox-<timestamp>.json` in the current
+directory, where `<name>` is the input file, the `--dir` folder or the `--list`
+file without its extension and the timestamp is UTC; `--json -` prints the JSON
+to stdout. `--sprite` and `--fbf-frame` work on a single file only: combined
+with `--dir` or `--list` they stop the tool with an error that names both flags
+(exit 10), before any browser starts. `--list` also ignores a global
+`--ignore-vbox`; put `--ignore-vbox` on the line of each file instead.
 
 #### Features
 
