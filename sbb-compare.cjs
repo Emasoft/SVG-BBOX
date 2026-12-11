@@ -141,6 +141,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { getVersion } = require('./version.cjs');
@@ -1862,7 +1863,7 @@ function toFileHref(filePath) {
   if (path.isAbsolute(filePath)) {
     // WHY: on Windows path.relative returns an absolute path for another drive,
     // and an encoded drive letter (C%3A) would not resolve.
-    return escapeHtml(require('url').pathToFileURL(filePath).href);
+    return escapeHtml(pathToFileURL(filePath).href);
   }
   const segments = filePath.split(path.sep === '\\' ? /[\\/]/ : '/');
   return escapeHtml(segments.map((segment) => encodeURIComponent(segment)).join('/'));
