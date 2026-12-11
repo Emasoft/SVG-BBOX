@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T13:22:43+0100
+updated: 2026-12-11T13:28:36+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -33,7 +33,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [ ] release.sh bump, commit, tag and rollback paths exercised in a throwaway clone with no push to the real remote
 - [x] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
 - [x] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
-- [x] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
+- [ ] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
 - [x] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
 - [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
 - [ ] Every item under release.sh faults is fixed, or recorded as accepted with the reason; faults 1, 3, 4, 5 and 7 fixed before publishing; item 12 rechecked against the tag order CLAUDE.md describes
@@ -50,6 +50,7 @@ Add an invalid (pipe-separated) batch file case to tests/integration/sbb-compare
 Done in c8f1f61: the invalid batch file case is now in the exit code test (8 of 8 passed).
 Caveat: that case was written after the D4UTV1G9 fix, so it never failed against the old code (a worker measured exit 1 there before). Also: the missing input, unknown flag, bad --fbf-frame and missing batch rows assert only exit 2; give each an expected message.
 Flag-versus-docs check done in c081c95 (README, API.md, help strings); backend line done in c2b457b. Report reports_dev/svg-bbox-plan/upgrade-docs-report.md. Left unchanged as behaviour, not release blockers: sbb-compare --fbf-frame silently takes the first number of a list or range; sbb-extract -v means version only as first argument; --inkscape-path exists only on sbb-inkscape-getbbox; Inkscape help prints browser env vars; --scale ranges differ per tool; sbb-svg2png and sbb-chrome-getbbox read unknown short flags as positionals. Not checked: file-not-found exit rows of sbb-inkscape-extract and sbb-inkscape-svg2png.
+Box 8 unticked again: README lines 1760-2160 were never accounted for in the flag check, now being verified. Two silent failures, wrongly filed above as not release blockers, are to be fixed: sbb-compare --fbf-frame takes the first number of a list or range without error; sbb-compare --batch exits 0 when pairs fail.
 
 ## Open items
 
@@ -98,3 +99,4 @@ From the 2026-12-11 exercise, none fixed. Items marked inferred were not run.
 
 Root cause: sbb-fix-viewbox.cjs 619-624 and sbb-getbbox.cjs (same helpers, v1.3.1 has them too) floor x,y and ceil width,height to 0.5 independently, so the right and bottom edges can fall short by just under 0.5 units. Measured on one file (alignment_table asset): 0.17 right, 0.10 bottom. Report reports_dev/svg-bbox-plan/viewbox-clip-report.md. Variants A, B, C each fail one of no-clip, stable, exact rects. Testing variant D (edge rounding, under --force keep an old grid edge that still covers). Apply D only if it passes the scratch checks, an independent browser render (viewbox-extent.cjs) and the covering test files, and getbbox gets a tested fix too; otherwise keep the 1.3.1 rounding, document the bound of under 0.5 units, and put it in the publish question for the user to veto. The alignment_table accuracy assertion needs rewriting either way (every variant box misses the compare tool 0.001 aspect-ratio limit, by calculation).
 Correction: the claim above that every variant box misses the 0.001 aspect-ratio limit is wrong. Variant A pass 2 (554x334) is within it. The current box and the measured first-pass boxes miss it; variant D is unmeasured. Both gated accuracy tests (alignment_table and text_to_path) have expectations that need correcting regardless of the rounding fix. getbbox candidate must also equal the viewBox of D output when run on it, or the difference gets documented. The under-0.5 bound is from rounding only, on top of the measurement's own error.
+Variant D result (reports_dev/svg-bbox-plan/viewbox-hyst-report.md): passes 2 to 4 byte-identical on both assets, the three rect fixtures byte-identical to the current tool, right and bottom cover the measured edges on every pass. One gap against the browser render: on text_to_path pass 1 the left edge -804.5 (same value the current code writes) leaves a sliver under 0.5 units outside at render scales 1 and 2 only. DECISION: apply D to fix-viewbox and plain edge rounding to getbbox, since that sliver is not made by this change. To document: getbbox run on a fix-viewbox output can differ from its viewBox by 0.5 on some edges. Covering tests must pass before commit.
