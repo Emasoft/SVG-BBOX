@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T17:45:20+0100
+updated: 2026-12-11T22:24:46+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -64,6 +64,7 @@ Proposal passed review; delegated: restore the padded settle wait in sbb-compare
 Review: the README note must also warn that a shorter SVG_BBOX_FONT_TIMEOUT_MS can make results flicker and say which SVG kinds it affects. simple-circle.svg counts as proof only if the unchanged snapshot shows a difference through sbb-compare. Rerun the accuracy file after both workers' changes are committed.
 - 2026-12-11 Flaky compare fixed in d9f478d (static SVGs wait the full SVG_BBOX_FONT_TIMEOUT_MS, default 8 s). Proof by the worker: diagram 0 px in 10/10 fixed runs vs 5888 px in 4/10 on the old copy (that copy also differs in other code; the one-variable evidence is dupdiff-report snapsleep 10/10 vs 11/20). simple-circle never differs, so it proves nothing. Accuracy file 9/9, lint and typecheck exit 0. Cost about 12-25 s more per comparison than the unreleased fast wait. Open risk - the 30 s Performance assertion (measured 20 s) may fail under load; not raised. Worker broke the tool contract on reads (grep, node -e, git show, head and tail cuts); its diff was read in full before commit. Six other test files that run sbb-compare are being run after the commit.
 - 2026-12-11 After d9f478d the six other test files that run sbb-compare were run singly and their logs read in full: diff-score-accuracy 6/6, critical-regression 8/8, rasterization-pipeline 24/24, cli-security 20 passed and 3 skipped (Inkscape-gated, Inkscape not running), security-flags 15/15, browser-backends 11/11. HTML report escaping delegated; file names with & are rejected by the path validator, so that case needs an SVG value or a helper test.
+- 2026-12-11 HTML report escaping committed in e869c86 (tests 5/5; sbb-compare 43/43, sbb-compare-fbf 18/18, scanner 0 critical). Coverage of toFileHref: relative paths with quotes, # % ? and spaces; not covered: .. segments and the Windows absolute-path branch; the file-name test is skipped on win32. analyzeSvg returns numbers for width, height and viewBox (read by me); preserveAspectRatio is not interpolated in generateHtmlReport. Embedded SVG markup still relies on sanitizeSVGContent. The escaping worker never sent a final handback and its report keeps a RESULTS_PLACEHOLDER line.
 
 ## Open items
 
