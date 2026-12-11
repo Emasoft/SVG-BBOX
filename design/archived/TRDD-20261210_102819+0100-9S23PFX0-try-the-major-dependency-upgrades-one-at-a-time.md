@@ -1,10 +1,10 @@
 ---
 trdd-id: 9S23PFX0
 title: Try the major dependency upgrades one at a time
-column: todo
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:28:19+0100
-updated: 2026-12-10T10:34:18+0100
+updated: 2026-12-11T08:52:18+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -26,8 +26,13 @@ After the backends card. Each alone, reverted if not green: vitest 5 with @vites
 
 ## Acceptance
 
-- [ ] Each upgrade is committed green or recorded as deferred with the failure
+- [x] Each upgrade is committed green or recorded as deferred with the failure
 
 ## Approval log
 
 - 2026-12-10T10:28:19+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T08:52:18+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column todo).
+
+## Result
+
+vitest 5.1.2 committed (07958a9). jsdom 31 deferred: needs Node ^24.15.0, engines is >=24.0.0. TypeScript 7 deferred: it no longer parses the JSDoc function(...) types, and pngjs typing fails (cause not found). eslint 10 deferred: eslint-plugin-vitest 0.5.4 caps at eslint 9. puppeteer 26 was done earlier. Report reports_dev/svg-bbox-plan/major-upgrades-report.md.
