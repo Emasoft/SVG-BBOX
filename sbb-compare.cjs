@@ -1834,6 +1834,41 @@ async function compareImages(png1Path, png2Path, diffPath, threshold) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * Escape text for HTML element content and double- or single-quoted attributes.
+ * WHY: the report inserts file names and CLI values into attributes and text. The
+ * path validator rejects < > & in file names but accepts quotes, so a name such as
+ * x" data-x="1.svg closed the attribute it was placed in.
+ * @param {unknown} value - Value to escape (converted with String())
+ * @returns {string} Escaped text
+ */
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Build an href for a local file path, ready to put in a quoted attribute.
+ * WHY per-segment encodeURIComponent: # ? % in a file name would otherwise start a
+ * fragment, a query or an escape sequence and the link would open the wrong file.
+ * encodeURI would leave # and ? alone. The separators stay, so the path keeps working.
+ * @param {string} filePath - Path relative to the report (or absolute)
+ * @returns {string} Percent-encoded, HTML-escaped href
+ */
+function toFileHref(filePath) {
+  if (path.isAbsolute(filePath)) {
+    // WHY: on Windows path.relative returns an absolute path for another drive,
+    // and an encoded drive letter (C%3A) would not resolve.
+    return escapeHtml(require('url').pathToFileURL(filePath).href);
+  }
+  const segments = filePath.split(path.sep === '\\' ? /[\\/]/ : '/');
+  return escapeHtml(segments.map((segment) => encodeURIComponent(segment)).join('/'));
+}
+
+/**
  * Generate an HTML report for SVG comparison
  * @param {string} svg1Path - Path to first SVG file (the pinned temp file when side 1 was pinned)
  * @param {string} svg2Path - Path to second SVG file (the pinned temp file when side 2 was pinned)
@@ -2481,23 +2516,23 @@ async function generateHtmlReport(
       <div class="settings-grid">
         <div class="setting-item">
           <span class="setting-label" data-tooltip="How the two SVGs are positioned relative to each other before comparison">Alignment:</span>
-          <span class="setting-value" data-tooltip="Alignment mode: ${args.alignment}${args.alignmentParam ? '. Parameters: ' + JSON.stringify(args.alignmentParam) : ''}">${args.alignment}${args.alignmentParam ? ` (${JSON.stringify(args.alignmentParam)})` : ''}</span>
+          <span class="setting-value" data-tooltip="Alignment mode: ${escapeHtml(args.alignment)}${args.alignmentParam ? '. Parameters: ' + escapeHtml(JSON.stringify(args.alignmentParam)) : ''}">${escapeHtml(args.alignment)}${args.alignmentParam ? ` (${escapeHtml(JSON.stringify(args.alignmentParam))})` : ''}</span>
         </div>
         <div class="setting-item">
           <span class="setting-label" data-tooltip="How the render resolution is determined for comparison">Resolution:</span>
-          <span class="setting-value" data-tooltip="Resolution mode determines the pixel dimensions used for rendering both SVGs">${args.resolution}</span>
+          <span class="setting-value" data-tooltip="Resolution mode determines the pixel dimensions used for rendering both SVGs">${escapeHtml(args.resolution)}</span>
         </div>
         <div class="setting-item">
           <span class="setting-label" data-tooltip="Sensitivity for pixel difference detection">Threshold:</span>
-          <span class="setting-value" data-tooltip="Pixels differ if any RGBA channel differs by more than ${args.threshold}/256. Lower = more sensitive.">${args.threshold}/256</span>
+          <span class="setting-value" data-tooltip="Pixels differ if any RGBA channel differs by more than ${escapeHtml(args.threshold)}/256. Lower = more sensitive.">${escapeHtml(args.threshold)}/256</span>
         </div>
         <div class="setting-item">
           <span class="setting-label" data-tooltip="Aspect ratio preservation rule when scaling (uniform)">Meet Rule:</span>
-          <span class="setting-value" data-tooltip="SVG preserveAspectRatio 'meet' rule for uniform scaling">${args.meetRule}</span>
+          <span class="setting-value" data-tooltip="SVG preserveAspectRatio 'meet' rule for uniform scaling">${escapeHtml(args.meetRule)}</span>
         </div>
         <div class="setting-item">
           <span class="setting-label" data-tooltip="Aspect ratio rule when clipping (non-uniform)">Slice Rule:</span>
-          <span class="setting-value" data-tooltip="SVG preserveAspectRatio 'slice' rule for clipping overflow">${args.sliceRule}</span>
+          <span class="setting-value" data-tooltip="SVG preserveAspectRatio 'slice' rule for clipping overflow">${escapeHtml(args.sliceRule)}</span>
         </div>
       </div>
     </div>
@@ -2507,8 +2542,8 @@ async function generateHtmlReport(
       <div class="svg-panel" data-tooltip="First SVG file in comparison">
         <div class="panel-header">
           <div class="panel-title" data-tooltip="The first SVG file being compared">📄 SVG 1</div>
-          <a href="${svg1Relative}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${svg1Relative}">${svg1Text}</a>
-          <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${svg1Modified}</div>
+          <a href="${toFileHref(svg1Relative)}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${escapeHtml(svg1Relative)}">${escapeHtml(svg1Text)}</a>
+          <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${escapeHtml(svg1Modified)}</div>
         </div>
         <div class="svg-container" data-tooltip="Embedded SVG preview. Dotted border shows SVG boundaries.">
           ${sanitizedSvg1}
@@ -2516,19 +2551,19 @@ async function generateHtmlReport(
         <div class="info-panel" data-tooltip="SVG attributes extracted from the file">
           <div class="info-row">
             <span class="info-label" data-tooltip="The viewBox attribute defines the coordinate system and aspect ratio">ViewBox:</span>
-            <span class="info-value" data-tooltip="Format: x y width height. From SVG viewBox attribute.">${formatViewBox(svgAnalysis1.viewBox)}</span>
+            <span class="info-value" data-tooltip="Format: x y width height. From SVG viewBox attribute.">${escapeHtml(formatViewBox(svgAnalysis1.viewBox))}</span>
           </div>
           <div class="info-row">
             <span class="info-label" data-tooltip="The width attribute in the SVG root element">Width:</span>
-            <span class="info-value" data-tooltip="From SVG width attribute. 'none' means not specified.">${svgAnalysis1.width || 'none'}</span>
+            <span class="info-value" data-tooltip="From SVG width attribute. 'none' means not specified.">${escapeHtml(svgAnalysis1.width || 'none')}</span>
           </div>
           <div class="info-row">
             <span class="info-label" data-tooltip="The height attribute in the SVG root element">Height:</span>
-            <span class="info-value" data-tooltip="From SVG height attribute. 'none' means not specified.">${svgAnalysis1.height || 'none'}</span>
+            <span class="info-value" data-tooltip="From SVG height attribute. 'none' means not specified.">${escapeHtml(svgAnalysis1.height || 'none')}</span>
           </div>
           <div class="info-row">
             <span class="info-label" data-tooltip="Calculated resolution used for rendering">Resolution:</span>
-            <span class="info-value" data-tooltip="Computed from width/height attributes or viewBox dimensions">${formatResolution(svgAnalysis1)}</span>
+            <span class="info-value" data-tooltip="Computed from width/height attributes or viewBox dimensions">${escapeHtml(formatResolution(svgAnalysis1))}</span>
           </div>
         </div>
       </div>
@@ -2537,8 +2572,8 @@ async function generateHtmlReport(
       <div class="svg-panel" data-tooltip="Second SVG file in comparison">
         <div class="panel-header">
           <div class="panel-title" data-tooltip="The second SVG file being compared">📄 SVG 2</div>
-          <a href="${svg2Relative}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${svg2Relative}">${svg2Text}</a>
-          <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${svg2Modified}</div>
+          <a href="${toFileHref(svg2Relative)}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${escapeHtml(svg2Relative)}">${escapeHtml(svg2Text)}</a>
+          <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${escapeHtml(svg2Modified)}</div>
         </div>
         <div class="svg-container" data-tooltip="Embedded SVG preview. Dotted border shows SVG boundaries.">
           ${sanitizedSvg2}
@@ -2546,19 +2581,19 @@ async function generateHtmlReport(
         <div class="info-panel" data-tooltip="SVG attributes extracted from the file">
           <div class="info-row">
             <span class="info-label" data-tooltip="The viewBox attribute defines the coordinate system and aspect ratio">ViewBox:</span>
-            <span class="info-value" data-tooltip="Format: x y width height. From SVG viewBox attribute.">${formatViewBox(svgAnalysis2.viewBox)}</span>
+            <span class="info-value" data-tooltip="Format: x y width height. From SVG viewBox attribute.">${escapeHtml(formatViewBox(svgAnalysis2.viewBox))}</span>
           </div>
           <div class="info-row">
             <span class="info-label" data-tooltip="The width attribute in the SVG root element">Width:</span>
-            <span class="info-value" data-tooltip="From SVG width attribute. 'none' means not specified.">${svgAnalysis2.width || 'none'}</span>
+            <span class="info-value" data-tooltip="From SVG width attribute. 'none' means not specified.">${escapeHtml(svgAnalysis2.width || 'none')}</span>
           </div>
           <div class="info-row">
             <span class="info-label" data-tooltip="The height attribute in the SVG root element">Height:</span>
-            <span class="info-value" data-tooltip="From SVG height attribute. 'none' means not specified.">${svgAnalysis2.height || 'none'}</span>
+            <span class="info-value" data-tooltip="From SVG height attribute. 'none' means not specified.">${escapeHtml(svgAnalysis2.height || 'none')}</span>
           </div>
           <div class="info-row">
             <span class="info-label" data-tooltip="Calculated resolution used for rendering">Resolution:</span>
-            <span class="info-value" data-tooltip="Computed from width/height attributes or viewBox dimensions">${formatResolution(svgAnalysis2)}</span>
+            <span class="info-value" data-tooltip="Computed from width/height attributes or viewBox dimensions">${escapeHtml(formatResolution(svgAnalysis2))}</span>
           </div>
         </div>
       </div>
@@ -2574,9 +2609,9 @@ async function generateHtmlReport(
         </div>
         <div class="result-panel" data-tooltip="Summary statistics of the comparison">
           <div class="result-label" data-tooltip="Percentage of pixels that differ between the two SVGs">Difference</div>
-          <div class="result-percentage" data-tooltip="Calculated as: (different pixels / total pixels) × 100%">${result.diffPercentage}%</div>
-          <div class="result-stats" data-tooltip="Pixel count: ${result.differentPixels.toLocaleString()} different out of ${result.totalPixels.toLocaleString()} total pixels">
-            ${result.differentPixels.toLocaleString()} of ${result.totalPixels.toLocaleString()} pixels differ
+          <div class="result-percentage" data-tooltip="Calculated as: (different pixels / total pixels) × 100%">${escapeHtml(result.diffPercentage)}%</div>
+          <div class="result-stats" data-tooltip="Pixel count: ${escapeHtml(result.differentPixels.toLocaleString())} different out of ${escapeHtml(result.totalPixels.toLocaleString())} total pixels">
+            ${escapeHtml(result.differentPixels.toLocaleString())} of ${escapeHtml(result.totalPixels.toLocaleString())} pixels differ
           </div>
         </div>
       </div>
@@ -3325,4 +3360,15 @@ if (require.main === module) {
 // WHY bare main (not runCLI(main)): tests handle exit-code capture themselves.
 // WHY the font-wait helpers are exported: tests/unit/sbb-compare-font-wait.test.js
 // checks them without launching a browser (TRDD-HOVRENBA).
-module.exports = { main, getFontTimeoutMs, svgMayAnimate, waitForFontsReady, waitForRenderSettle };
+// WHY escapeHtml and toFileHref are exported: tests/integration/sbb-compare-html-escaping.test.js
+// checks the & encoding directly, because a file name with & is rejected by the path
+// validator and so cannot carry it into the report.
+module.exports = {
+  main,
+  getFontTimeoutMs,
+  svgMayAnimate,
+  waitForFontsReady,
+  waitForRenderSettle,
+  escapeHtml,
+  toFileHref
+};
