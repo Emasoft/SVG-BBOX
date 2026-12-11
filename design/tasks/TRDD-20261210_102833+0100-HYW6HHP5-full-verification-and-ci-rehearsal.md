@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T00:08:28+0100
+updated: 2026-12-11T02:05:05+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -32,6 +32,8 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [ ] release.sh restores package.json and bun.lock when it fails after the version bump, shown by a run in a throwaway clone
 - [ ] release.sh bump, commit, tag and rollback paths exercised in a throwaway clone with no push to the real remote
 - [ ] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
+- [ ] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
+- [ ] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
 
 ## Approval log
 

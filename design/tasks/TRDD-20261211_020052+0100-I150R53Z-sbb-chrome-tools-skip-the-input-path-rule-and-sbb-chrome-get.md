@@ -1,10 +1,10 @@
 ---
 trdd-id: I150R53Z
 title: sbb-chrome tools skip the input path rule and sbb-chrome-getbbox exits 0 on failure
-column: todo
+column: dev
 status: tasked
 created: 2026-12-11T02:00:52+0100
-updated: 2026-12-11T02:01:01+0100
+updated: 2026-12-11T02:04:58+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix

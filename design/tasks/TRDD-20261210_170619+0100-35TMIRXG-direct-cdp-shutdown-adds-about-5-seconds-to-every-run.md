@@ -1,10 +1,10 @@
 ---
 trdd-id: 35TMIRXG
 title: Direct CDP shutdown adds about 5 seconds to every run
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T17:06:19+0100
-updated: 2026-12-10T17:07:01+0100
+updated: 2026-12-11T02:05:00+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
