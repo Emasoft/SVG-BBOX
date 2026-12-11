@@ -4752,7 +4752,18 @@ validate_version_not_published() {
     # Check npm registry with portable timeout to prevent hanging
     # NOTE: portable_timeout works on both GNU (Linux) and BSD (macOS) systems
     local NPM_VERSIONS
-    NPM_VERSIONS=$(portable_timeout 10 npm view "$PKG_NAME" versions --json 2>/dev/null || echo "")
+    # A failed query is not "not published" (it used to pass with the registry
+    # down). npm exits 1 with E404 for a package that was never published.
+    if ! NPM_VERSIONS=$(portable_timeout 30 npm view "$PKG_NAME" versions --json 2>&1); then
+        if ! echo "$NPM_VERSIONS" | grep -q "E404"; then
+            report_validation_error "VERSION_NPM_CHECK_FAILED" \
+                "Could not ask the npm registry which versions of $PKG_NAME exist" \
+                "Without an answer, $TARGET_VERSION may already be published" \
+                "Check the network, then run the release again" \
+                "npm view $PKG_NAME versions"
+            return 1
+        fi
+    fi
     if [ -n "$NPM_VERSIONS" ]; then
         if echo "$NPM_VERSIONS" | grep -q "\"$TARGET_VERSION\""; then
             report_validation_error "VERSION_ALREADY_PUBLISHED" \
@@ -5789,7 +5800,7 @@ run_quality_checks() {
         fi
     fi
 
-    log_success "└─ Tests passed"
+    log_success "└─ Test phase done"
     echo ""
 
     # ════════════════════════════════════════════════════════════════
@@ -5820,7 +5831,7 @@ run_quality_checks() {
         log_success "  E2E tests passed"
     fi
 
-    log_success "└─ E2E tests passed"
+    log_success "└─ E2E phase done"
     echo ""
 
     # ════════════════════════════════════════════════════════════════
@@ -5882,8 +5893,16 @@ run_quality_checks() {
     log_success "║  ✓ Formatting: Prettier check passed                              ║"
     log_success "║  ✓ Linting: ESLint passed                                         ║"
     log_success "║  ✓ Types: TypeScript type check passed                            ║"
-    log_success "║  ✓ Tests: Unit/integration tests passed                           ║"
-    log_success "║  ✓ E2E: Playwright browser tests passed                           ║"
+    if [ "${CFG_TESTS_ENABLED:-true}" = "false" ]; then
+        log_warning "║  - Tests: SKIPPED (disabled in config); CI runs them"
+    else
+        log_success "║  ✓ Tests: Unit/integration tests passed                           ║"
+    fi
+    if [ "${CFG_E2E_ENABLED:-true}" = "false" ]; then
+        log_warning "║  - E2E: SKIPPED (disabled in config); CI runs them"
+    else
+        log_success "║  ✓ E2E: Playwright browser tests passed                           ║"
+    fi
     log_success "║  ✓ Build: Minified library built and verified                     ║"
     log_success "╠═══════════════════════════════════════════════════════════════════╣"
     log_success "║  CI will run the same checks. If they pass locally, they should   ║"
@@ -6145,9 +6164,9 @@ update_changelog() {
 
         # Show any warnings from git-cliff (e.g., non-conventional commits)
         if [ -n "$CLIFF_OUTPUT" ] && echo "$CLIFF_OUTPUT" | grep -q "WARN"; then
-            log_debug "git-cliff warnings (non-fatal):"
+            log_verbose "git-cliff warnings (non-fatal):"
             echo "$CLIFF_OUTPUT" | grep "WARN" | head -5 | while read -r line; do
-                log_debug "  $line"
+                log_verbose "  $line"
             done
         fi
 
@@ -7495,8 +7514,17 @@ main() {
     # Double-check npm (already validated but good to confirm after bump)
     log_info "Confirming npm registry status..."
     local EXISTING_NPM_VERSION
-    EXISTING_NPM_VERSION=$(npm view "${PACKAGE_NAME}@${NEW_VERSION}" version 2>/dev/null || echo "")
-    if [ "$EXISTING_NPM_VERSION" = "$NEW_VERSION" ]; then
+    # A failed query is not "not published": npm exits 1 with E404 for a version
+    # that does not exist, and with another code when the registry is unreachable.
+    if ! EXISTING_NPM_VERSION=$(npm view "${PACKAGE_NAME}@${NEW_VERSION}" version 2>&1); then
+        if ! echo "$EXISTING_NPM_VERSION" | grep -q "E404"; then
+            log_error "Could not ask the npm registry whether $NEW_VERSION exists:"
+            echo "$EXISTING_NPM_VERSION" >&2
+            restore_release_package_files
+            exit 1
+        fi
+    fi
+    if echo "$EXISTING_NPM_VERSION" | grep -qxF "$NEW_VERSION"; then
         log_warning "Version $NEW_VERSION is already published on npm"
         log_info "Skipping release (idempotent)"
         restore_release_package_files
