@@ -82,6 +82,10 @@ protect_breaking_commits = false
 filter_commits = false
 # glob pattern for matching git tags
 tag_pattern = "v[0-9]*"
+# skip commits that change only design/ (TRDD card bookkeeping): those
+# "docs: close ... card" commits flooded the Documentation section with
+# entries no user can act on. A commit that also touches any other path stays.
+exclude_paths = ["design/**"]
 
 # regex for skipping tags
 skip_tags = "v0.1.0-beta.1"
