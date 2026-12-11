@@ -1,10 +1,10 @@
 ---
 trdd-id: DIRSYN6U
 title: Make build scripts and timeout configs consistent
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:21:07+0100
-updated: 2026-12-11T03:01:52+0100
+updated: 2026-12-11T04:39:15+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: refactor
@@ -26,9 +26,14 @@ build.js calls Bun.build under a do-not-use comment while package.json scripts s
 
 ## Acceptance
 
-- [ ] Both timeout files agree and no package script runs a file marked unused
-- [ ] bun run build passes
+- [x] Both timeout files agree and no package script runs a file marked unused
+- [x] bun run build passes
 
 ## Approval log
 
 - 2026-12-10T10:21:07+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T04:39:15+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
+
+## Notes
+
+Done. Build and validate-build run by the worker, min.js byte-identical; main agent reran typecheck and lint, and found no reference to the removed scripts outside design/. Left: PIPELINE.md still lists npm audit as the security step.
