@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T14:33:04+0100
+updated: 2026-12-11T14:42:15+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -55,6 +55,7 @@ Review of the sbb-compare proposal passed; handed to the investigation worker: s
 Correction to the entry above: the text_to_path assertion change is only requested from the viewbox worker, not yet in the test file; no tracked source file had changed when checked. README sentences about the new rounding are committed only after the code change has passed its tests and is committed, and dropped otherwise. The two workers may run tests at the same time, so rerun any failing file alone before calling it a regression.
 Open before committing the viewbox fix: (1) existing tests in sbb-getbbox.test.js and sbb-fix-viewbox.test.js were rewritten to accept boxes half a unit larger on whole-number drawings; unjustified until raw measurements or a render show something past the old edges. (2) No test shows the new rule stops flipping: case (iii) passed before the fix, only (iv) exercises keep-edge. (3) sbb-compare gave 0.20 and 0.00 percent for duplicate files, cause unknown, possibly the new font wait; once workers stop, repeat on current and 1.3.1. (4) The accuracy test leaves comparison HTML in the repo root (needs --no-html). (5) Confirm which worker modified lib/cli-utils.cjs, sbb-extract.cjs and the compare tests before staging.
 Viewbox fix committed in 01f3d59 (report reports_dev/svg-bbox-plan/viewbox-fix-report.md: new test 4 of 4, fix-viewbox 24, units 8, getbbox 24, typecheck passes). Follow-up in progress: old tests go back to >= (strict checks depend on one machine's antialiasing), a repeat-run test on the alignment_table asset, --no-html in the accuracy compare. Still open: accuracy case original versus duplicate fails, cause unknown, compare on a quiet tree and against 1.3.1; README rounding notes (add that a kept edge must be on the 0.5 grid) wait for the sbb-compare worker; after it ends, confirm a valid --fbf-frame still compares, and fix sbb-getbbox, which still reads 7,23 as frame 7.
+sbb-compare fixes committed in 0d2d095 (breaking: --batch exit 2 on a failed pair; report reports_dev/svg-bbox-plan/compare-fixes-investigation.md, its listed test files, lint and typecheck pass by that report). Being fixed now: a valid sbb-compare frame pin exits 2 in the default text output (present before this session), and sbb-getbbox --fbf-frame takes 7,23 as 7 and 0 as no pin. Left open: sbb-fix-viewbox --batch exits 0 when files fail (now documented in README).
 
 ## Open items
 
