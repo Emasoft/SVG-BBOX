@@ -1512,8 +1512,10 @@ async function calculateRenderParams(svg1Path, svg2Path, args, browser) {
 }
 
 /**
- * Upper bound in ms for the web-font wait before each SVG render.
+ * Total wait in ms before each render of an SVG that does not animate: the
+ * web-font wait runs first (capped at this), then a sleep fills the rest.
  * Default FONT_TIMEOUT_MS (8000); override with SVG_BBOX_FONT_TIMEOUT_MS.
+ * A short value can make identical files report differences (TRDD-HYW6HHP5).
  * WHY fall back on bad input: a typo must neither turn the wait off nor make
  * it unbounded. An explicit "0" is accepted and skips the wait.
  * @returns {number}
@@ -1600,6 +1602,30 @@ async function waitForFontsReady(page, timeoutMs) {
   }
 }
 
+/**
+ * Wait before the capture of an SVG that does not animate: first for the web
+ * fonts (capped at totalMs), then sleep the rest, so totalMs always passes.
+ * @param {import('puppeteer').Page} page - Page about to be captured
+ * @param {number} totalMs - Total wait in ms; 0 skips the wait
+ * @returns {Promise<void>}
+ */
+async function waitForRenderSettle(page, totalMs) {
+  if (totalMs <= 0) return;
+  const start = Date.now();
+  await waitForFontsReady(page, totalMs);
+  // WHY pad instead of capturing as soon as fonts are ready (TRDD-HYW6HHP5):
+  // with an early capture, two renders of the same SVG came out in one of two
+  // anti-aliasing states (5,888 px apart on one asset, Brave 158 on macOS), so
+  // identical files were reported different. The old fixed 8 s sleep gave
+  // identical renders (10/10 sbb-compare runs, measured); in a separate render
+  // harness, 2 s sleeps still flipped. The mechanism is not known; the long
+  // wait is an observed workaround.
+  const remaining = totalMs - (Date.now() - start);
+  if (remaining > 0) {
+    await new Promise((resolve) => setTimeout(resolve, remaining));
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // PNG RENDERING
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1665,18 +1691,20 @@ async function renderSvgToPng(svgPath, outputPath, width, height, browser) {
     </html>
   `);
 
-  // WHY wait for document.fonts.ready instead of a fixed sleep (TRDD-HOVRENBA):
-  // the old code slept FONT_TIMEOUT_MS (8 s) on every render, even for an SVG
-  // with no text. setContent() already waits for the load event, so only web
-  // fonts can still be pending, and fonts.ready resolves as soon as they load.
-  // FONT_TIMEOUT_MS (or SVG_BBOX_FONT_TIMEOUT_MS) stays as the upper bound.
+  // WHY a total wait, with fonts.ready first (TRDD-HOVRENBA, TRDD-HYW6HHP5):
+  // TRDD-HOVRENBA replaced the fixed FONT_TIMEOUT_MS (8 s) sleep with a wait for
+  // document.fonts.ready, to save time on SVGs with no web fonts. Then identical
+  // files were reported different: an early capture lands in one of two
+  // anti-aliasing states (measured; mechanism unknown). So the capture again
+  // waits the whole configured time (SVG_BBOX_FONT_TIMEOUT_MS, default 8000;
+  // 0 skips it); the fonts wait runs inside that time, not on top of it.
   // An SVG that may animate keeps the old fixed sleep: the sleep also fixed
   // WHEN it was captured, and an unpinned FBF.SVG was captured on a different
   // frame without it (measured). The env var does not shorten that sleep.
   if (svgMayAnimate(sanitizedSvg)) {
     await new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT_MS));
   } else {
-    await waitForFontsReady(page, getFontTimeoutMs());
+    await waitForRenderSettle(page, getFontTimeoutMs());
   }
 
   await page.screenshot({
@@ -3297,4 +3325,4 @@ if (require.main === module) {
 // WHY bare main (not runCLI(main)): tests handle exit-code capture themselves.
 // WHY the font-wait helpers are exported: tests/unit/sbb-compare-font-wait.test.js
 // checks them without launching a browser (TRDD-HOVRENBA).
-module.exports = { main, getFontTimeoutMs, svgMayAnimate, waitForFontsReady };
+module.exports = { main, getFontTimeoutMs, svgMayAnimate, waitForFontsReady, waitForRenderSettle };

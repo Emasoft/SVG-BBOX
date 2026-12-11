@@ -7,6 +7,8 @@
  * frame 1 without it. So an SVG that may animate keeps the fixed sleep, and
  * these tests pin which inputs take which path, how SVG_BBOX_FONT_TIMEOUT_MS
  * is read, and that the capped wait warns instead of failing silently.
+ * waitForRenderSettle (TRDD-HYW6HHP5) pads a static render to the whole
+ * configured wait, because an early capture made identical files differ.
  *
  * No browser is launched: waitForFontsReady gets a fake page.
  */
@@ -19,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { getFontTimeoutMs, svgMayAnimate, waitForFontsReady } = require(
+const { getFontTimeoutMs, svgMayAnimate, waitForFontsReady, waitForRenderSettle } = require(
   path.join(ROOT, 'sbb-compare.cjs')
 );
 const { pinFrame } = require(path.join(ROOT, 'lib', 'fbf.cjs'));
@@ -125,6 +127,69 @@ describe('waitForFontsReady (capped, warns instead of failing silently)', () => 
   it('does not touch the page when the cap is 0', async () => {
     const page = { evaluate: vi.fn(async () => undefined) };
     await waitForFontsReady(page, 0);
+    expect(page.evaluate).not.toHaveBeenCalled();
+  });
+});
+
+describe('waitForRenderSettle (fonts first, then pad to the total wait)', () => {
+  // WHY (TRDD-HYW6HHP5): with a capture right after fonts.ready, two renders of
+  // the same SVG differed in anti-aliasing (5,888 px on one asset), while the
+  // old fixed 8 s sleep gave identical renders (measured). So the whole
+  // configured time must pass before the capture, even when fonts are ready.
+  afterEach(() => vi.restoreAllMocks());
+  // WHY the slack: Node timers can fire about 1 ms early as seen by Date.now().
+  const SLACK = 5;
+
+  it('pads to the total when the fonts are ready at once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const page = { evaluate: vi.fn(async () => undefined) };
+    const t0 = Date.now();
+    await waitForRenderSettle(page, 200);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(200 - SLACK);
+    expect(page.evaluate).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('counts the font wait inside the total, not on top of it', async () => {
+    const page = { evaluate: vi.fn(() => new Promise((resolve) => setTimeout(resolve, 1000))) };
+    const t0 = Date.now();
+    await waitForRenderSettle(page, 1200);
+    const elapsed = Date.now() - t0;
+    expect(elapsed).toBeGreaterThanOrEqual(1200 - SLACK);
+    // 1000 + 1200 = 2200 if the two waits were added; wide gap for a loaded suite.
+    expect(elapsed).toBeLessThan(2000);
+  });
+
+  it('stops at the total and warns when the fonts never become ready', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const page = { evaluate: vi.fn(() => new Promise(() => {})) };
+    const t0 = Date.now();
+    await waitForRenderSettle(page, 1000);
+    const elapsed = Date.now() - t0;
+    expect(elapsed).toBeGreaterThanOrEqual(1000 - SLACK);
+    // 2000 if a pad were added after the capped font wait.
+    expect(elapsed).toBeLessThan(1800);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('not ready after 1000 ms'));
+  });
+
+  it('still pads to the total when the page evaluation fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const page = {
+      evaluate: vi.fn(async () => {
+        throw new Error('target closed');
+      })
+    };
+    const t0 = Date.now();
+    await waitForRenderSettle(page, 200);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(200 - SLACK);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('font wait failed (target closed)'));
+  });
+
+  it('returns at once and does not touch the page when the total is 0', async () => {
+    const page = { evaluate: vi.fn(async () => undefined) };
+    const t0 = Date.now();
+    await waitForRenderSettle(page, 0);
+    expect(Date.now() - t0).toBeLessThan(1000);
     expect(page.evaluate).not.toHaveBeenCalled();
   });
 });

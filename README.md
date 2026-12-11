@@ -520,10 +520,11 @@ advisories of Puppeteer 24's dependencies. Known limits:
 
 ### Other changes you may notice
 
-- `sbb-compare` waits for web fonts to load before each render, for at most 8 s
-  (`SVG_BBOX_FONT_TIMEOUT_MS` sets the limit in ms, `0` skips the wait), instead
-  of always waiting 8 s. SVGs with animation or `<image>`, `<img>` or `<video>`
-  elements still wait 8 s.
+- `sbb-compare` still waits 8 s before each render, as in 1.3.x. The new
+  `SVG_BBOX_FONT_TIMEOUT_MS` variable sets that wait in ms (`0` skips it), but
+  not for SVGs with animation or `<image>`, `<feImage>`, `<img>` or `<video>`
+  elements, which always wait 8 s. A shorter wait can make `sbb-compare` report
+  differences between identical files.
 - `sbb-fix-viewbox` derives a missing `width` or `height` in the unit of the
   other one (`width="10mm"` gives a height in mm), and leaves it out when the
   other one is a percentage. Before, both were read as pixels, so `width="100%"`
@@ -746,7 +747,7 @@ another tool passes the choice on.
 | `PUPPETEER_CHROME_VERSION`       | Build id of Puppeteer's Chrome to look for (default: the one Puppeteer pins) |
 | `SVG_BBOX_SKIP_BROWSER_DOWNLOAD` | `1` or `true`: never download Puppeteer's Chrome                             |
 | `SVG_BBOX_NO_OPEN`               | `1`: never open previews/reports in a browser window                         |
-| `SVG_BBOX_FONT_TIMEOUT_MS`       | sbb-compare: font wait cap, ms (8000, `0` skips); animation/images: fixed 8s |
+| `SVG_BBOX_FONT_TIMEOUT_MS`       | sbb-compare: render wait in ms (8000, `0` skips); animation/images: fixed 8s |
 | `SVG_BBOX_BACKEND` and the rest  | See [Browser backends](#browser-backends)                                    |
 
 `lib/chrome-pool.cjs` also reads `SVG_BBOX_MAX_BROWSERS` (default 3),
