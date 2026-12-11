@@ -148,7 +148,7 @@
     "eslint-plugin-vitest": "^0.5.4",
     "jsdom": "^27.4.0",
     "prettier": "^3.8.0",
-    "terser": "^5.46.0",
+    "terser": "^5.51.4",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
     "ws": "8.23.0"
