@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T04:42:23+0100
+updated: 2026-12-11T04:54:33+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -51,3 +51,6 @@ Caveat: that case was written after the D4UTV1G9 fix, so it never failed against
 
 Installed .git/hooks/pre-push still runs npm audit; replace only that step with scripts/hooks/pre-push lines 145-209, keep --retry 2. release.sh bump, commit, tag, push and rollback paths were never run; cb51aa8 was only syntax-checked; a failing exit after the version bump restores nothing; get_config sed fallback unverified without yq. getPuppeteerBrowserPath has no regression test. bun run build and validate-build not run.
 Order: land every code change first (dependency cards, scanner review, the code boxes here), then ONE full run with --coverage that also serves FIM7BBBG, with no worker alongside; rerun any failing file singly before calling it a regression. release.sh exercise: throwaway clone, origin set to a local bare repo, stub gh first on PATH; check the script and config for a hard-coded repo slug first. Rehearsal push: read ci.yml triggers (a branch push may run nothing without a draft PR), fix the hook audit step first, push in the background, and if Test exits 1 with all tests passing search the log for Unhandled.
+- PIPELINE.md still names npm audit as the security step. Change it together with the pre-push hook audit step.
+- Correction to the closed card DIRSYN6U (archived, immutable): its search for the removed build scripts used a word boundary in the regex and returned nothing, so it proved nothing. Redone without it on 2026-12-11 for javascript, typescript, markdown, json and yaml: the names remain only in the build.js header (which says they were removed), in cards, and in gitignored docs_dev and reports_dev files. Shell files still to be searched.
+- Shell side of that search is done: scripts/release.sh, both tracked hooks and the installed pre-push hook have no hit.
