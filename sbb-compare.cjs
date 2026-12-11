@@ -93,6 +93,24 @@
  */
 
 /**
+ * One input pinned to an FBF frame (TRDD-HYW6HHP5).
+ * @typedef {Object} PinnedSide
+ * @property {string} contentPath - Pinned temp file: the content the HTML report embeds
+ * @property {string} sourcePath - Original input: the report's link, date and file name
+ * @property {string} frame - Frame shown next to the name, e.g. "frame 2/#FRAME00002"
+ * @property {string} nameTag - Added to the report file name, e.g. "_frame2"
+ */
+
+/**
+ * Pinned-frame state of one comparison, owned by the caller of
+ * performFileComparison so the temp files can outlive the HTML report.
+ * @typedef {Object} PinContext
+ * @property {string[]} tempFiles - Pinned temp files still to delete
+ * @property {PinnedSide} [side1] - Set when input 1 was pinned
+ * @property {PinnedSide} [side2] - Set when input 2 was pinned
+ */
+
+/**
  * @typedef {Object} ImageCompareResult
  * @property {number} totalPixels - Total pixels in the image
  * @property {number} differentPixels - Number of different pixels
@@ -1040,9 +1058,12 @@ async function compareSvgToPng(svgPath, pngPath, args, browser, svgFirst) {
  * @param {string} file2Path - Path to second file (SVG or PNG)
  * @param {ComparisonArgs} args - Comparison arguments
  * @param {import('puppeteer').Browser} browser - Puppeteer browser instance
+ * @param {PinContext} [pin] - Caller-owned pinned-frame state. When given, the
+ *   pinned temp files are left for the caller to delete (main() embeds them in
+ *   its HTML report first); when omitted they are deleted before returning.
  * @returns {Promise<ComparisonResult>} Comparison result
  */
-async function performFileComparison(file1Path, file2Path, args, browser) {
+async function performFileComparison(file1Path, file2Path, args, browser, pin) {
   // Detect file types
   const type1 = getFileType(file1Path);
   const type2 = getFileType(file2Path);
@@ -1055,19 +1076,25 @@ async function performFileComparison(file1Path, file2Path, args, browser) {
   // FBF.SVG preprocessing: if --fbf-frame / --fbf-frame-a / --fbf-frame-b
   // were passed, pin the corresponding side(s) to a temp .svg file written
   // alongside the source. The temp paths are substituted in place so every
-  // downstream comparison routine works unchanged. Temp files are cleaned
-  // up in the finally block, even on failure. Aspect ratio is unchanged
+  // downstream comparison routine works unchanged. Temp files are deleted
+  // in a finally block, even on failure: here when the caller passed no
+  // `pin`, otherwise by the caller once its HTML report is written
+  // (TRDD-HYW6HHP5). Aspect ratio is unchanged
   // by pinning (the FBF's viewBox/width/height are inherited verbatim),
   // so the existing aspect-ratio enforcement (further down the pipeline)
   // continues to apply to the pinned side just as it would to any SVG.
-  /** @type {string[]} */
-  const fbfTempFiles = [];
+  const ownsPin = !pin;
+  /** @type {PinContext} */
+  const pinState = pin || { tempFiles: [] };
   // WHY remember originals: comparison reports include the input file
   // paths in svg1/svg2/diffImage/HTML. Without restoration, the report
   // would show the user's `anim.fbf.svg` as
   // `anim.fbf.fbf-pin-sideA-FRAME00007-xyz.svg`, which is a confusing
   // implementation leak. We rewrite the temp paths back to the originals
-  // (annotated with `(frame N)`) before returning the result.
+  // (annotated with `(frame N)`) before returning the result. Those labels
+  // are display text only, never paths: the HTML report takes the real files
+  // from pinState (TRDD-HYW6HHP5), because a label such as
+  // `anim.fbf.svg (frame 2/#FRAME00002)` fails the path check.
   const originalFile1 = file1Path;
   const originalFile2 = file2Path;
   /** @type {Map<string, string>} */
@@ -1083,7 +1110,13 @@ async function performFileComparison(file1Path, file2Path, args, browser) {
     });
     if (pinned1.tempPath) {
       file1Path = pinned1.path;
-      fbfTempFiles.push(pinned1.tempPath);
+      pinState.tempFiles.push(pinned1.tempPath);
+      pinState.side1 = {
+        contentPath: pinned1.tempPath,
+        sourcePath: originalFile1,
+        frame: `frame ${pinned1.frameNumber}/#${pinned1.frameId}`,
+        nameTag: `_frame${pinned1.frameNumber}`
+      };
       tempToDisplay.set(
         pinned1.tempPath,
         `${originalFile1} (frame ${pinned1.frameNumber}/#${pinned1.frameId})`
@@ -1099,7 +1132,13 @@ async function performFileComparison(file1Path, file2Path, args, browser) {
     });
     if (pinned2.tempPath) {
       file2Path = pinned2.path;
-      fbfTempFiles.push(pinned2.tempPath);
+      pinState.tempFiles.push(pinned2.tempPath);
+      pinState.side2 = {
+        contentPath: pinned2.tempPath,
+        sourcePath: originalFile2,
+        frame: `frame ${pinned2.frameNumber}/#${pinned2.frameId}`,
+        nameTag: `_frame${pinned2.frameNumber}`
+      };
       tempToDisplay.set(
         pinned2.tempPath,
         `${originalFile2} (frame ${pinned2.frameNumber}/#${pinned2.frameId})`
@@ -1155,17 +1194,32 @@ async function performFileComparison(file1Path, file2Path, args, browser) {
     }
     return result;
   } finally {
-    // Best-effort cleanup of pinned temp files. Failures here are
-    // logged in verbose mode but never propagate — leaving a 1-frame
-    // SVG behind is harmless and shouldn't mask a real comparison error.
-    for (const tmp of fbfTempFiles) {
-      try {
-        fs.unlinkSync(tmp);
-      } catch (err) {
-        if (args.verbose) {
-          const errMsg = err instanceof Error ? err.message : String(err);
-          console.error(`Could not remove FBF temp file ${tmp}: ${errMsg}`);
-        }
+    // WHY only when not caller-owned (TRDD-HYW6HHP5): main() keeps the files until
+    // its HTML report has embedded the pinned frame, then deletes them itself.
+    if (ownsPin) {
+      removePinnedTempFiles(pinState, args.verbose);
+    }
+  }
+}
+
+/**
+ * Deletes the pinned FBF temp files of one comparison. Best effort: a failure is
+ * logged in verbose mode but never propagates, since a 1-frame SVG left behind is
+ * harmless and must not mask a real comparison error.
+ *
+ * @param {PinContext} pin - Pinned-frame state; its list is emptied
+ * @param {boolean} [verbose] - Log files that could not be removed
+ * @returns {void}
+ */
+function removePinnedTempFiles(pin, verbose) {
+  // splice(0) empties the list, so a second call never deletes a file twice.
+  for (const tmp of pin.tempFiles.splice(0)) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch (err) {
+      if (verbose) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        console.error(`Could not remove FBF temp file ${tmp}: ${errMsg}`);
       }
     }
   }
@@ -1753,13 +1807,14 @@ async function compareImages(png1Path, png2Path, diffPath, threshold) {
 
 /**
  * Generate an HTML report for SVG comparison
- * @param {string} svg1Path - Path to first SVG file
- * @param {string} svg2Path - Path to second SVG file
+ * @param {string} svg1Path - Path to first SVG file (the pinned temp file when side 1 was pinned)
+ * @param {string} svg2Path - Path to second SVG file (the pinned temp file when side 2 was pinned)
  * @param {string} diffPngPath - Path to the diff PNG image
  * @param {ImageCompareResult} result - Comparison result
  * @param {ComparisonArgs} args - Comparison arguments
  * @param {SVGAnalysis} svgAnalysis1 - Analysis of first SVG
  * @param {SVGAnalysis} svgAnalysis2 - Analysis of second SVG
+ * @param {{ svg1?: PinnedSide, svg2?: PinnedSide }} [pinnedSides] - Sides pinned to an FBF frame
  * @returns {Promise<string>} Path to the generated HTML report
  */
 async function generateHtmlReport(
@@ -1769,7 +1824,8 @@ async function generateHtmlReport(
   result,
   args,
   svgAnalysis1,
-  svgAnalysis2
+  svgAnalysis2,
+  pinnedSides = {}
 ) {
   // SECURITY: Validate and read SVG files with allowed directories
   const safeSvg1Path = validateFilePath(svg1Path, {
@@ -1798,13 +1854,23 @@ async function generateHtmlReport(
   const diffPngBuffer = fs.readFileSync(safeDiffPngPath);
   const diffPngBase64 = diffPngBuffer.toString('base64');
 
+  // WHY the source (TRDD-HYW6HHP5): a pinned side is read from a temp file that is
+  // deleted after the report, so the link, the date and the report name use the
+  // original input, and the shown name says which frame was pinned.
+  const svg1Source = pinnedSides.svg1 ? pinnedSides.svg1.sourcePath : svg1Path;
+  const svg2Source = pinnedSides.svg2 ? pinnedSides.svg2.sourcePath : svg2Path;
+  const svg1NameTag = pinnedSides.svg1 ? pinnedSides.svg1.nameTag : '';
+  const svg2NameTag = pinnedSides.svg2 ? pinnedSides.svg2.nameTag : '';
+
   // Get relative paths for links
-  const svg1Relative = path.relative(process.cwd(), svg1Path);
-  const svg2Relative = path.relative(process.cwd(), svg2Path);
+  const svg1Relative = path.relative(process.cwd(), svg1Source);
+  const svg2Relative = path.relative(process.cwd(), svg2Source);
+  const svg1Text = pinnedSides.svg1 ? `${svg1Relative} (${pinnedSides.svg1.frame})` : svg1Relative;
+  const svg2Text = pinnedSides.svg2 ? `${svg2Relative} (${pinnedSides.svg2.frame})` : svg2Relative;
 
   // Get file modification dates
-  const svg1Stats = fs.statSync(svg1Path);
-  const svg2Stats = fs.statSync(svg2Path);
+  const svg1Stats = fs.statSync(svg1Source);
+  const svg2Stats = fs.statSync(svg2Source);
   /** @param {Date} date - Date to format */
   const formatDate = (date) =>
     date.toLocaleString('en-US', {
@@ -2413,7 +2479,7 @@ async function generateHtmlReport(
       <div class="svg-panel" data-tooltip="First SVG file in comparison">
         <div class="panel-header">
           <div class="panel-title" data-tooltip="The first SVG file being compared">📄 SVG 1</div>
-          <a href="${svg1Relative}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${svg1Relative}">${svg1Relative}</a>
+          <a href="${svg1Relative}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${svg1Relative}">${svg1Text}</a>
           <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${svg1Modified}</div>
         </div>
         <div class="svg-container" data-tooltip="Embedded SVG preview. Dotted border shows SVG boundaries.">
@@ -2443,7 +2509,7 @@ async function generateHtmlReport(
       <div class="svg-panel" data-tooltip="Second SVG file in comparison">
         <div class="panel-header">
           <div class="panel-title" data-tooltip="The second SVG file being compared">📄 SVG 2</div>
-          <a href="${svg2Relative}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${svg2Relative}">${svg2Relative}</a>
+          <a href="${svg2Relative}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${svg2Relative}">${svg2Text}</a>
           <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${svg2Modified}</div>
         </div>
         <div class="svg-container" data-tooltip="Embedded SVG preview. Dotted border shows SVG boundaries.">
@@ -2492,8 +2558,10 @@ async function generateHtmlReport(
 </html>`;
 
   // Generate HTML filename
-  const svg1Base = path.basename(svg1Path, path.extname(svg1Path));
-  const svg2Base = path.basename(svg2Path, path.extname(svg2Path));
+  // WHY the source name (TRDD-HYW6HHP5): a pinned side is read from a temp file with
+  // a random name; the report is named after the input and the pinned frame instead.
+  const svg1Base = path.basename(svg1Source, path.extname(svg1Source)) + svg1NameTag;
+  const svg2Base = path.basename(svg2Source, path.extname(svg2Source)) + svg2NameTag;
   const htmlPath = `${svg1Base}_vs_${svg2Base}_comparison.html`;
 
   // SECURITY: Validate and write HTML output
@@ -2949,6 +3017,8 @@ async function main() {
   }
 
   let browser = null;
+  /** @type {PinContext} Pinned temp files, deleted in the finally below. */
+  const pin = { tempFiles: [] };
   try {
     // SECURITY: Launch browser with security args and configurable timeout
     // WHY launchOrConnect: production launches fresh Chromium; tests connect
@@ -3061,7 +3131,7 @@ async function main() {
       console.log(`Threshold: ${args.threshold}/256`);
     }
 
-    const result = await performFileComparison(args.svg1, args.svg2, args, browser);
+    const result = await performFileComparison(args.svg1, args.svg2, args, browser, pin);
 
     // Clean up temp directory if it exists and is empty
     const tempDir = path.join(process.cwd(), '.tmp-compare');
@@ -3138,9 +3208,12 @@ async function main() {
       if (args.verbose) {
         console.log('Generating HTML report...');
       }
+      // WHY pin.sideN (TRDD-HYW6HHP5): when a side was pinned, result.svgN holds a
+      // display label, not a path. The report embeds the pinned temp file and links
+      // the original input, which is not deleted.
       const htmlPath = await generateHtmlReport(
-        result.svg1,
-        result.svg2,
+        pin.side1 ? pin.side1.contentPath : result.svg1,
+        pin.side2 ? pin.side2.contentPath : result.svg2,
         result.diffImage,
         {
           totalPixels,
@@ -3149,7 +3222,8 @@ async function main() {
         },
         args,
         result.svgAnalysis1,
-        result.svgAnalysis2
+        result.svgAnalysis2,
+        { svg1: pin.side1, svg2: pin.side2 }
       );
 
       printSuccess(`HTML report: ${htmlPath}`);
@@ -3181,6 +3255,9 @@ async function main() {
     const errorMessage = error instanceof Error ? error.message : String(error);
     throw new SVGBBoxError(`Comparison failed: ${errorMessage}`, 'COMPARISON_FAILED');
   } finally {
+    // WHY here (TRDD-HYW6HHP5): the pinned temp files must outlive the HTML report,
+    // which embeds the pinned frame, and must still go on every return and error.
+    removePinnedTempFiles(pin, args.verbose);
     // SECURITY: Ensure browser is always cleaned up
     // WHY safeShutdown: closes if launched, disconnects if connected to
     // shared Chromium (prevents tests from killing the shared instance).

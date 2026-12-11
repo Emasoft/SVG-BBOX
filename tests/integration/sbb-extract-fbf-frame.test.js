@@ -9,6 +9,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
@@ -34,13 +35,22 @@ describe('sbb-extract --fbf-frame', () => {
     expect(result.status).toBe(1);
   });
 
+  // WHY extract PROSKENION: the fixture frames share one bbox, so list output is
+  // the same for every frame; the extracted <use> shows which frame was pinned.
   it(
     'pins a valid frame',
     () => {
-      const result = run([FBF, '--list', '--json', '--fbf-frame', '2']);
-      expect({ status: result.status, stderr: result.stderr }).toMatchObject({ status: 0 });
-      const json = JSON.parse(result.stdout.match(/\{[\s\S]*\}/)?.[0] ?? 'null');
-      expect(Array.isArray(json?.objects)).toBe(true);
+      const dir = fs.mkdtempSync(path.join(ROOT, 'tests', '.tmp-extract-fbf-'));
+      try {
+        const out = path.join(dir, 'proskenion.svg');
+        const result = run([FBF, '--extract', 'PROSKENION', out, '--fbf-frame', '2']);
+        expect({ status: result.status, stderr: result.stderr }).toMatchObject({ status: 0 });
+        const svg = fs.readFileSync(out, 'utf8');
+        expect(svg).toMatch(/<use id="PROSKENION" xlink:href="#FRAME00002"/);
+        expect(svg).not.toContain('<animate');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     },
     CLI_TIMEOUT_MS * 5
   );

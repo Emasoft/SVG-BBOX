@@ -143,6 +143,7 @@ const {
 const {
   runCLI,
   createArgParser,
+  parseFrameNumberFlag,
   printBanner,
   printError,
   printInfo,
@@ -287,9 +288,9 @@ const argParser = createArgParser({
         '<use> is rewritten to #FRAMEnnnnn and its <animate> dropped, so the ' +
         'bbox describes that exact frame instead of the union across the ' +
         'entire SMIL timeline.',
-      type: 'number',
-      validator: (v) => Number.isInteger(v) && v >= 1,
-      validationError: '--fbf-frame must be a positive integer (1-based frame number)'
+      // WHY type string (TRDD-HYW6HHP5): main() parses it with parseFrameNumberFlag;
+      // type number would let parseFloat read "7,23" as 7.
+      type: 'string'
     }
   ],
   batch: {
@@ -1168,6 +1169,16 @@ async function main() {
   // Parse arguments first to check quiet/verbose flags
   const args = argParser(process.argv);
 
+  // WHY here, before any file is read (TRDD-HYW6HHP5): as a number flag
+  // --fbf-frame went through parseFloat, so "7,23" pinned frame 7 and "2abc"
+  // frame 2, and "0" passed (createArgParser never calls a flag's validator) and
+  // was then dropped by `|| null`, so nothing was pinned, all without a word.
+  // Now the flag is a string and any value but one positive integer is an error.
+  const fbfFrame =
+    args.flags['fbf-frame'] === undefined
+      ? null
+      : parseFrameNumberFlag(args.flags['fbf-frame'], '--fbf-frame');
+
   // WHY: Print banner before any processing, respecting quiet/json flags
   printBanner('sbb-getbbox', { quiet: args.flags.quiet, json: args.flags.json });
 
@@ -1235,7 +1246,7 @@ async function main() {
       {
         quiet: options.quiet,
         verbose: options.verbose,
-        fbfFrame: args.flags['fbf-frame'] || null
+        fbfFrame
       }
     );
     allResults.push(result);

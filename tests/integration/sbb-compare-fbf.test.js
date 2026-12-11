@@ -296,3 +296,126 @@ describe('sbb-compare --fbf-frame integration', () => {
     );
   });
 });
+
+// =============================================================================
+// Default text output (TRDD-HYW6HHP5)
+// =============================================================================
+// WHY: every test above uses --json, which never reaches the HTML report. In the
+// text output sbb-compare used to replace svg1/svg2 with labels such as
+// "anim.fbf.svg (frame 2/#FRAME00002)", delete the pinned temp files, and then
+// hand the labels to the HTML report, whose path check rejected the parentheses:
+// exit 2 "Invalid file path: contains shell metacharacters". These tests run in
+// their own folder (cwd), with their own copy of the FBF, so the report, the diff
+// images and any leftover pinned temp file land where only these tests look.
+describe('sbb-compare --fbf-frame in the default text output', () => {
+  /** @type {string} */
+  let textDir;
+  /** @type {string} */
+  let fbfCopy;
+
+  beforeAll(async () => {
+    textDir = path.join(workDir, 'text-output');
+    await fs.mkdir(textDir, { recursive: true });
+    fbfCopy = path.join(textDir, 'anim.fbf.svg');
+    await fs.copyFile(FBF_FIXTURE, fbfCopy);
+  });
+
+  /**
+   * Run sbb-compare in textDir and return exit status and output. Never throws.
+   * SVG_BBOX_NO_OPEN=1 keeps the report from opening a browser window.
+   * @param {string[]} extraArgs
+   * @returns {Promise<{ status: number, stdout: string, stderr: string }>}
+   */
+  async function runText(extraArgs) {
+    diffCounter += 1;
+    try {
+      const { stdout, stderr } = await execFileAsync(
+        'node',
+        [
+          path.join(projectRoot, 'sbb-compare.cjs'),
+          ...extraArgs,
+          '--out-diff',
+          path.join(textDir, `diff-${diffCounter}.png`),
+          '--allow-paths',
+          `${textDir},${workDir}`
+        ],
+        {
+          cwd: textDir,
+          timeout: CLI_EXEC_TIMEOUT * 2,
+          env: { ...process.env, SVG_BBOX_NO_OPEN: '1' }
+        }
+      );
+      return { status: 0, stdout, stderr };
+    } catch (err) {
+      const e = /** @type {{ code?: unknown, stdout?: string, stderr?: string }} */ (err);
+      return {
+        status: typeof e.code === 'number' ? e.code : -1,
+        stdout: e.stdout || '',
+        stderr: e.stderr || ''
+      };
+    }
+  }
+
+  /** Pinned temp files are written next to the source: none may be left. */
+  async function leftoverPinFiles() {
+    return (await fs.readdir(textDir)).filter((name) => name.includes('.fbf-pin-'));
+  }
+
+  /**
+   * Read the HTML report named on the "HTML report:" line of stdout.
+   * @param {string} stdout
+   */
+  async function readReport(stdout) {
+    const match = stdout.match(/HTML report:\s*(\S+?\.html)/);
+    if (!match) {
+      throw new Error(`no "HTML report:" line in stdout:\n${stdout}`);
+    }
+    return fs.readFile(/** @type {string} */ (match[1]), 'utf8');
+  }
+
+  /**
+   * The report must embed the PINNED frame: PROSKENION points at frame 2 and the
+   * frame-swap <animate> is gone. (All three frame colours stay in <defs> after
+   * pinning, so a colour match would prove nothing.) Its link must point at the
+   * FBF file, which stays, not at the deleted temp file.
+   * @param {string} html
+   */
+  function expectPinnedFrame2(html) {
+    expect(html).toContain('id="PROSKENION" xlink:href="#FRAME00002"');
+    expect(html).not.toContain('values="#FRAME00001;#FRAME00002;#FRAME00003"');
+    expect(html).toContain('href="anim.fbf.svg"');
+    expect(html).not.toContain('.fbf-pin-');
+  }
+
+  it('pins a frame with --no-html: no exit 2, report holds the pinned frame', async () => {
+    const result = await runText([fbfCopy, frame2Svg, '--fbf-frame-a', '2', '--no-html']);
+    expect(result.stderr).not.toContain('shell metacharacters');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('anim.fbf.svg (frame 2/#FRAME00002)');
+    expectPinnedFrame2(await readReport(result.stdout));
+    expect(await leftoverPinFiles()).toEqual([]);
+  });
+
+  it('pins a frame with the HTML report opened (default): report holds the pinned frame', async () => {
+    const result = await runText([fbfCopy, frame1Svg, '--fbf-frame', '2']);
+    expect(result.stderr).not.toContain('shell metacharacters');
+    expect(result.status).toBe(1);
+    expectPinnedFrame2(await readReport(result.stdout));
+    expect(await leftoverPinFiles()).toEqual([]);
+  });
+
+  it('leaves no pinned temp file in --json, --quiet, --batch or on an error', async () => {
+    const batchFile = path.join(textDir, 'pairs.txt');
+    await fs.writeFile(batchFile, `${fbfCopy}\t${frame2Svg}\n`, 'utf8');
+    const runs = [
+      await runText([fbfCopy, frame2Svg, '--fbf-frame-a', '2', '--json']),
+      await runText([fbfCopy, frame2Svg, '--fbf-frame-a', '2', '--quiet']),
+      await runText(['--batch', batchFile, '--fbf-frame-a', '2']),
+      // Side A is pinned, then side B fails (no frame 99): A's temp file must go too.
+      await runText([fbfCopy, fbfCopy, '--fbf-frame-a', '2', '--fbf-frame-b', '99'])
+    ];
+    expect(runs.map((r) => r.status)).toEqual([0, 0, 0, 2]);
+    expect(runs[3]?.stderr).toContain('Frame 99 not found');
+    expect(await leftoverPinFiles()).toEqual([]);
+  });
+});

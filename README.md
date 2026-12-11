@@ -458,11 +458,13 @@ These changes since 1.3.1 can break an existing script or change what you see.
 - `sbb-svg2png --scale` must be a number from 1 to 32. A fraction below 1, a
   value above 32, `0`, a negative number or text such as `4x` (which used to be
   read as 4) now stops the tool with exit code 1 before any browser starts.
-- `sbb-compare --fbf-frame`, `--fbf-frame-a`, `--fbf-frame-b` and
-  `sbb-extract --fbf-frame` take one positive integer. A list (`7,23`), a range
-  (`1-30`) or text such as `2abc` used to be read as its first number (frame 7,
-  1 or 2); now it is an error that names the value (`sbb-compare` exits 2,
-  `sbb-extract` exits 1). Only `sbb-svg2png` takes lists and ranges.
+- `sbb-compare --fbf-frame`, `--fbf-frame-a`, `--fbf-frame-b`,
+  `sbb-extract --fbf-frame` and `sbb-getbbox --fbf-frame` take one positive
+  integer. A list (`7,23`), a range (`1-30`) or text such as `2abc` used to be
+  read as its first number (frame 7, 1 or 2), and `sbb-getbbox --fbf-frame 0`
+  pinned no frame; now each is an error that names the value (`sbb-compare`
+  exits 2, `sbb-extract` and `sbb-getbbox` exit 1). Only `sbb-svg2png` takes
+  lists and ranges.
 
 ### Input paths
 
@@ -2049,11 +2051,6 @@ node sbb-compare.cjs anim.fbf.svg anim.fbf.svg \
   --fbf-frame-a 1 --fbf-frame-b 30 --out-diff frame-drift.png
 ```
 
-**Known issue:** when both inputs are SVG, a pinned comparison in the normal
-text output stops with `Invalid file path: contains shell metacharacters`
-(exit 2) while it writes the HTML report. Add `--json` (or `--quiet`) until this
-is fixed: the comparison itself is unaffected.
-
 #### Output
 
 Returns:
@@ -2160,10 +2157,11 @@ as an unknown flag. Write the leading `-` as a character class instead, e.g.
 node sbb-getbbox.cjs --list <txt-file> [--json [file|-]]
 ```
 
-`--json` with no value writes an auto-named file next to the input; `--json -`
-prints the JSON to stdout. `--sprite` and `--fbf-frame` work on a single file
-only: `--dir` and `--list` ignore them. `--list` also ignores a global
-`--ignore-vbox`; put `--ignore-vbox` on the line of each file instead.
+`--json` with no value writes `<input-name>-bbox-<timestamp>.json` in the
+current directory; `--json -` prints the JSON to stdout. `--sprite` and
+`--fbf-frame` work on a single file only: `--dir` and `--list` ignore them.
+`--list` also ignores a global `--ignore-vbox`; put `--ignore-vbox` on the line
+of each file instead.
 
 #### Features
 
