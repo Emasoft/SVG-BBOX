@@ -141,7 +141,7 @@ function printHelp() {
         '<input>-paths.svg by default. Single-file mode (with optional similarity check ' +
         'against the original via sbb-compare) and batch mode are both supported. ' +
         'Requires a working Inkscape installation (auto-detected on Windows, macOS, ' +
-        'and Linux; override with $SBB_INKSCAPE_PATH).',
+        'and Linux).',
       usage: [
         'sbb-inkscape-text2path <input.svg> [output.svg] [options]',
         'sbb-inkscape-text2path --batch <files.txt> [options]'
@@ -248,9 +248,16 @@ function printHelp() {
         ]
       },
       environment: { inkscape: true },
+      // WHY: argument errors throw a ValidationError, which runCLI maps to 10 (an unknown
+      // flag measured exit 10); a missing --batch file exits 20 (measured). A missing single
+      // input goes through the same validateFilePath(mustExist) in processSingleFile, but
+      // only after Inkscape is found (code read); Inkscape not found and conversion errors
+      // exit 1.
       exitCodes: [
         [0, 'Success — every SVG was converted'],
-        [1, 'Error (invalid arguments, Inkscape not found, conversion failed, etc.)']
+        [1, 'Inkscape not found, conversion failed, or another runtime error'],
+        [10, 'Invalid argument: unknown option, missing flag value, input outside the CWD'],
+        [20, 'Input or --batch file not found (an input is checked once Inkscape is found)']
       ],
       notes:
         'The original file is never modified. Text elements become <path> elements, ' +

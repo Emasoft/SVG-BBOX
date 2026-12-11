@@ -533,8 +533,8 @@ function printHelp() {
           type: 'number',
           valueLabel: '<factor>',
           description:
-            'PNG resolution multiplier (1-20). Ignored when --width or --height are set. ' +
-            'Higher = better quality but larger file.',
+            'PNG resolution multiplier, above 0 and at most 20 (e.g. 0.5 or 8). Ignored when ' +
+            '--width or --height are set. Higher = better quality but larger file.',
           default: 4,
           advanced: true
         },

@@ -393,7 +393,7 @@ function printHelp() {
           command: 'sbb-chrome-getbbox drawing.svg logo --margin 10'
         },
         {
-          title: 'Emit a JSON report next to the input file:',
+          title: 'Save a JSON report to a file:',
           command: 'sbb-chrome-getbbox drawing.svg --json results.json'
         },
         {
@@ -451,7 +451,7 @@ function printHelp() {
         {
           name: 'verbose',
           type: 'boolean',
-          description: 'Show detailed progress information for long batch runs.'
+          description: 'Show detailed progress information.'
         },
         {
           name: 'allow-paths',

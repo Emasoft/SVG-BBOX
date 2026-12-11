@@ -39,6 +39,7 @@
 - [The Problem with .getBBox()](#the-problem-with-getbbox)
   - [Visual Comparison: Oval Badge with Dashed Stroke](#visual-comparison-oval-badge-with-dashed-stroke)
 - [Installation](#-installation)
+- [Upgrading from 1.3.x](#upgrading-from-13x)
 - [Platform Compatibility](#platform-compatibility)
 - [Browser Configuration](#browser-configuration)
 - [What This Package Provides](#what-this-package-provides)
@@ -413,15 +414,124 @@ bun install
 
 ### Requirements
 
-> **IMPORTANT**: You need **Node.js ≥ 24** and **Chrome or Chromium** installed.
+> **IMPORTANT**: You need **Node.js ≥ 24**. svg-bbox uses an installed
+> **Chromium-family browser** (Chrome, Chromium, Brave, Edge, Vivaldi, Opera or
+> Arc); with none installed, it downloads Puppeteer's Chrome on first use.
 >
-> **⚠️ ONLY Chrome/Chromium are supported** — other browsers have poor SVG
-> support. This library uses headless Chrome via Puppeteer for measurements, and
+> **⚠️ ONLY Chromium-family browsers are supported** — Firefox and Safari are
+> not. This library uses headless Chromium via Puppeteer for measurements, and
 > visual verification must use the same browser engine to match results.
 
-After installing, Puppeteer will automatically download a compatible Chromium
-browser. Alternatively, you can use your system Chrome by setting the
-`PUPPETEER_EXECUTABLE_PATH` environment variable.
+See [Browser Detection Order](#browser-detection-order) for how the browser is
+chosen. To use a specific browser, set `SVG_BBOX_BROWSER_PATH` or
+`PUPPETEER_EXECUTABLE_PATH` to its absolute path.
+
+---
+
+## Upgrading from 1.3.x
+
+These changes since 1.3.1 can break an existing script or change what you see.
+
+### Exit codes
+
+- `sbb-compare` exits 2 on every error it catches (missing file, unknown flag,
+  bad `--fbf-frame`, bad `--batch` file, path outside the allowed directories).
+  It used to exit 1, the code that also means "images differ". A script that
+  treated exit 1 as a failure must now test for 2: exit 1 means the images
+  differ, or a crash outside its own error handling that printed no result.
+- `sbb-chrome-getbbox` exits 1 when a requested bbox could not be measured
+  (printed as `ERROR:`). It used to exit 0.
+- `sbb-chrome-extract --batch` exits 1 when any entry fails, after all the other
+  entries have been processed. It used to exit 0.
+
+### Command-line flags
+
+- A flag that takes a value no longer takes the next flag as its value.
+  `--out-diff --headless` used to save the diff to a file named `--headless`;
+  now it stops with `Missing value for flag: --out-diff`. A lone `-` (stdout)
+  and a negative number are still read as values.
+- `sbb-getbbox --filter` cannot take a regex that starts with `-`. Write the
+  dash as a character class instead, e.g. `--filter "[-]draft"`.
+- `sbb-svg2png --scale` must be a number from 1 to 32. A fraction below 1, a
+  value above 32, `0`, a negative number or text such as `4x` (which used to be
+  read as 4) now stops the tool with exit code 1 before any browser starts.
+
+### Input paths
+
+- `sbb-chrome-getbbox` and `sbb-chrome-extract` apply the input rule of the
+  other tools: the input and the `--batch` file must be inside the current
+  directory, and the input must be a `.svg` file, unless you pass
+  `--allow-paths <dirs>` or `--trusted-mode`. A rejected input or `--batch` file
+  exits 10; a rejected entry inside a batch counts as a failed entry. Before,
+  both tools read any file.
+- The same rule applies to `getBBoxWithChrome()` (`sbb-chrome-getbbox.cjs`) and
+  `extractWithGetBBox()` (`sbb-chrome-extract.cjs`) when your code requires
+  those files: pass `allowedDirs` (an array of directories, or `null` for no
+  check) to read a file outside the current directory.
+
+### Browser selection
+
+- `SVG_BBOX_BROWSER_PATH` and `PUPPETEER_EXECUTABLE_PATH` must be absolute
+  paths. A relative path is now an error; before, it was read from the current
+  directory.
+- svg-bbox now finds every installed Chromium-family browser (Chrome, Chromium,
+  Brave, Edge, Vivaldi, Opera, Arc) and Playwright's Chromium, in the
+  [Browser Detection Order](#browser-detection-order). On a machine without
+  Chrome or Chromium it used to download Puppeteer's Chrome; now it uses the
+  browser it finds. `svg-bbox browsers` shows which one is used.
+- `sbb-test` no longer tries another browser when the one set in
+  `SVG_BBOX_BROWSER_PATH` or `PUPPETEER_EXECUTABLE_PATH` fails to launch: it
+  stops with an error.
+- `CHROME_PATH` and `CHROME_BIN` are now read: an absolute browser path, ranked
+  after Puppeteer's own Chrome and before the installed browsers. If your shell
+  or CI image sets one of them, that browser is used whenever Puppeteer's Chrome
+  is not downloaded.
+
+### Puppeteer 26
+
+svg-bbox now depends on Puppeteer 26 instead of 24, to drop the high-severity
+advisories of Puppeteer 24's dependencies. Known limits:
+
+- The path of Puppeteer's own Chrome is computed from `PUPPETEER_CACHE_DIR`
+  (default `~/.cache/puppeteer`) and `PUPPETEER_CHROME_VERSION`. A cache
+  directory, Chrome version or executable path set in a Puppeteer configuration
+  file (`.puppeteerrc.*`, or the `puppeteer` key of `package.json`) is not read.
+  Use those environment variables, or `SVG_BBOX_BROWSER_PATH`, instead.
+- Downloading Chrome through a proxy needs the optional `proxy-agent` package;
+  without it, the download does not use the proxy.
+- Unpacking the downloaded Chrome on macOS and Linux needs the `unzip` command
+  or the optional `yauzl` package; with neither, the download fails.
+
+### Other changes you may notice
+
+- `sbb-compare` waits for web fonts to load before each render, for at most 8 s
+  (`SVG_BBOX_FONT_TIMEOUT_MS` sets the limit in ms, `0` skips the wait), instead
+  of always waiting 8 s. SVGs with animation or `<image>`, `<img>` or `<video>`
+  elements still wait 8 s.
+- `sbb-fix-viewbox` derives a missing `width` or `height` in the unit of the
+  other one (`width="10mm"` gives a height in mm), and leaves it out when the
+  other one is a percentage. Before, both were read as pixels, so `width="100%"`
+  gained a fixed `height`.
+- `setViewBoxOnObjects()` throws on a margin it cannot use: a unit other than
+  user units, `px` or `%`, a non-finite number, or a `px` margin while the SVG
+  renders 0 px wide. Before, an unknown unit gave a margin of 0 and a `px`
+  margin on a 0 px wide SVG wrote `Infinity` into the viewBox.
+- An invalid `SBB_INKSCAPE_JITTER_MS` value (e.g. `off`) prints a warning and
+  the default applies (no delay outside CI and tests). Before, it forced the
+  delay of up to 5 s onto interactive runs.
+- New export `svg-bbox/umd`: `require.resolve('svg-bbox/umd')` gives the browser
+  bundle `SvgVisualBBox.js` to inject into a page.
+- `sbb-svg2png --jpg` with a `.jpg` or `.jpeg` output path now writes a real
+  JPEG. Before, the PNG screenshot went to the output path itself and the
+  conversion read and wrote the same file.
+- `--fbf-frame` pinning finds frames by the real `id` attribute and rewrites
+  only the real `href` / `xlink:href`. Before, attributes such as `data-id` and
+  `data-href` were matched too.
+- `sbb-compare --allow-paths` and `--trusted-mode` now let SVG inputs outside
+  the current directory be read. Before, a second path check rejected them.
+- On macOS and Linux the CLI tools exit after writing their result even when a
+  browser helper process outlives the browser. Before, such a helper could keep
+  the tool running after its output was written.
 
 ---
 
@@ -827,7 +937,7 @@ npm package; the right one is picked automatically based on how you load it (see
 | `sbb-inkscape-getbbox`                            | <div align="center">[<ins>source</ins>](https://github.com/Emasoft/SVG-BBOX/blob/main/sbb-inkscape-getbbox.cjs)</div>   | Get bbox info using Inkscape's query commands                                                    | `sbb-inkscape-getbbox drawing.svg`                       |
 | `sbb-inkscape-extract`                            | <div align="center">[<ins>source</ins>](https://github.com/Emasoft/SVG-BBOX/blob/main/sbb-inkscape-extract.cjs)</div>   | Extract by ID using Inkscape                                                                     | `sbb-inkscape-extract file.svg --id obj1`                |
 | `sbb-inkscape-text2path`                          | <div align="center">[<ins>source</ins>](https://github.com/Emasoft/SVG-BBOX/blob/main/sbb-inkscape-text2path.cjs)</div> | Convert text to paths using Inkscape                                                             | `sbb-inkscape-text2path input.svg output.svg`            |
-| `sbb-inkscape-svg2png`                            | <div align="center">[<ins>source</ins>](https://github.com/Emasoft/SVG-BBOX/blob/main/sbb-inkscape-svg2png.cjs)</div>   | SVG to PNG export using Inkscape                                                                 | `sbb-inkscape-svg2png input.svg output.png`              |
+| `sbb-inkscape-svg2png`                            | <div align="center">[<ins>source</ins>](https://github.com/Emasoft/SVG-BBOX/blob/main/sbb-inkscape-svg2png.cjs)</div>   | SVG to PNG export using Inkscape                                                                 | `sbb-inkscape-svg2png input.svg --output output.png`     |
 
 **Naming Convention:**
 
@@ -1508,13 +1618,28 @@ async function extractObject(inputSvg, objectId, outputSvg) {
 }
 
 // Example: Compare images (SVG or PNG)
+// sbb-compare exits 0 when the images are identical, 1 when they differ and 2
+// on an error. execFile rejects on any non-zero exit, so exit 1 is read too.
 async function compareImages(file1, file2) {
-  const { stdout } = await execFilePromise('sbb-compare', [
-    file1,
-    file2,
-    '--json'
-  ]);
-  return JSON.parse(stdout);
+  try {
+    const { stdout } = await execFilePromise('sbb-compare', [
+      file1,
+      file2,
+      '--json'
+    ]);
+    return JSON.parse(stdout);
+  } catch (err) {
+    // Exit 1 means "images differ" only when stdout holds the JSON result; a
+    // crash outside sbb-compare's error handling also exits 1, without JSON.
+    if (err.code === 1) {
+      try {
+        return JSON.parse(err.stdout); // images differ
+      } catch {
+        throw err; // a crash, not a result
+      }
+    }
+    throw err; // exit 2: the comparison failed
+  }
 }
 
 // Usage
@@ -1760,6 +1885,7 @@ Compare images visually using pixel-by-pixel comparison. Supports:
 
 ```bash
 node sbb-compare.cjs file1 file2 [options]
+node sbb-compare.cjs --batch pairs.txt [options]
 ```
 
 Where `file1` and `file2` can be `.svg` or `.png` files.
@@ -1799,6 +1925,10 @@ Where `file1` and `file2` can be `.svg` or `.png` files.
   `--fbf-frame` for side A)
 - `--fbf-frame-b <N>` - Pin frame N on the SECOND input only (overrides
   `--fbf-frame` for side B)
+- `--batch <file>` - Compare many pairs in one run: one pair per line, the two
+  paths separated by a tab; lines starting with `#` are comments. The exit code
+  is 0 once the list is processed; per-pair results, failed pairs included, are
+  in the `--json` output
 - `--help` - Display help text with usage examples
 - `--version` - Display version number
 
@@ -1934,14 +2064,27 @@ values.
 #### Syntax
 
 ```bash
-node sbb-fix-viewbox.cjs input.svg [output.svg]
+node sbb-fix-viewbox.cjs input.svg [output.svg] [options]
+node sbb-fix-viewbox.cjs --batch files.txt [options]
 ```
 
-- If `output.svg` is omitted, writes `input.fixed.svg`.
+- If `output.svg` is omitted, writes `input_fixed.svg` next to the input.
 - Uses `getSvgElementVisibleAndFullBBoxes` to find the full drawing bbox.
 - Writes a new SVG that has:
   - `viewBox="x y width height"`
-  - Reasonable `width`/`height` matching that aspect ratio.
+  - Reasonable `width`/`height` matching that aspect ratio. A missing dimension
+    is derived from the other one in its unit (`10mm` gives mm); when the other
+    one is a percentage, the missing one is left out.
+
+Options:
+
+- `--force` - Regenerate viewBox and dimensions even when they exist
+- `--overwrite` - Write over the input file
+- `--batch <file>` - One SVG per line, or an input/output pair separated by a
+  tab or whitespace
+- `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG (single file only)
+- `--auto-open` - Open the fixed SVG in a browser (single file only)
+- `--quiet`, `--verbose` - Less or more output
 
 #### Example
 
@@ -2188,7 +2331,14 @@ node sbb-extract.cjs input.svg --extract someId output.svg \
   [--margin N] \
   [--include-context] \
   [--json]
+
+# The output path can also be given as -o / --output <file>.
+# Many objects in one run:
+node sbb-extract.cjs input.svg --batch-ids ids.txt [--out-dir dir]
 ```
+
+`ids.txt` holds one object id per line, or `id|output.svg` to name the output
+file.
 
 Two modes:
 
@@ -2235,6 +2385,20 @@ Each exported SVG:
 - Includes the ancestor chain from the root to the object, with the object’s
   full subtree.
 
+#### Options for every mode
+
+- `--json`, `-j` - Machine-readable JSON output
+- `--quiet`, `-q` - Minimal output
+- `--verbose` - Detailed progress (`-v` also works, except as the first
+  argument, where `-v` prints the version)
+- `--auto-open` - Open the result in a browser when done
+- `--ignore-resolution` - Size the output viewBox from the full visual bbox,
+  ignoring the SVG `width`/`height`
+- `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG first
+
+`sbb-extract --help` lists these; `sbb-extract --extract x --help` (or `--list`,
+`--export-all x`, `--rename x`) also lists the flags of that mode.
+
 ---
 
 ### Inkscape Integration Tools: `sbb-inkscape-*` ⚠️
@@ -2260,8 +2424,9 @@ and provide reliable, cross-platform results.
 
 #### Specifying Custom Inkscape Path
 
-All Inkscape tools support the `--inkscape-path` option to specify a custom
-Inkscape executable path. This is useful when:
+`sbb-inkscape-getbbox` takes the `--inkscape-path` option to specify a custom
+Inkscape executable path (the other `sbb-inkscape-*` tools do not accept it and
+look for Inkscape themselves). This is useful when:
 
 - Inkscape is not in your system PATH
 - You have multiple Inkscape versions installed
@@ -2302,9 +2467,11 @@ node sbb-inkscape-getbbox.cjs input.svg [options]
 
 **Options:**
 
-- `--all` - Query all objects in the SVG
+- `[element-ids...]` - Elements to measure; with none, the whole drawing is
+  measured
 - `--inkscape-path <path>` - Custom Inkscape executable path
-- `--json` - Output results as JSON
+- `--json <path|->` - Save results as JSON to a file, or `-` for stdout
+- `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG before querying
 
 **Examples:**
 
@@ -2312,8 +2479,8 @@ node sbb-inkscape-getbbox.cjs input.svg [options]
 # Get bbox for specific elements
 node sbb-inkscape-getbbox.cjs drawing.svg element1 element2
 
-# Get bbox for all elements
-node sbb-inkscape-getbbox.cjs drawing.svg --all
+# Get the bbox of the whole drawing as JSON on stdout
+node sbb-inkscape-getbbox.cjs drawing.svg --json -
 
 # Use custom Inkscape path
 node sbb-inkscape-getbbox.cjs drawing.svg --inkscape-path /opt/homebrew/bin/inkscape
@@ -2326,13 +2493,16 @@ node sbb-inkscape-getbbox.cjs drawing.svg --inkscape-path /opt/homebrew/bin/inks
 Convert text elements to path outlines using Inkscape.
 
 ```bash
-node sbb-inkscape-text2path.cjs input.svg [options]
+node sbb-inkscape-text2path.cjs input.svg [output.svg] [options]
 ```
 
 **Options:**
 
-- `--output <file>` - Output SVG file (default: `<input>-paths.svg`)
-- `--batch <file>` - Batch mode (one SVG path per line)
+- `[output.svg]` (second argument) - Output SVG file (default:
+  `<input>-paths.svg` next to the input); there is no `--output` flag
+- `--batch <file>` - Batch mode: one SVG path per line, or an input/output pair
+  separated by a tab or whitespace
+- `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG (single file only)
 - `--overwrite` - Overwrite output file if it exists
 - `--skip-comparison` - Skip automatic similarity check (faster)
 - `--json` - Output results as JSON
@@ -2368,9 +2538,13 @@ node sbb-inkscape-extract.cjs input.svg --id <object-id> [options]
 
 **Options:**
 
-- `--id <id>` - Object ID to extract (required)
-- `--output <file>` - Output SVG file (default: `<input>_<id>.svg`)
-- `--margin <pixels>` - Margin around extracted object in pixels
+- `--id <id>` - Object ID to extract (required unless `--batch` is used)
+- `--output <file>` - Output SVG file (default: `<input basename>_<id>.svg` in
+  the current directory)
+- `--margin <pixels>` - Margin around extracted object, a whole number of pixels
+- `--batch <file>` - One extraction per line: `input.svg object_id output.svg`,
+  tab or whitespace separated
+- `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG (single file only)
 - `--help` - Show help
 - `--version` - Show version
 
@@ -2428,7 +2602,17 @@ node sbb-inkscape-svg2png.cjs input.svg [options]
 
 **Batch Processing:**
 
-- `--batch <file>` - Process multiple files (one SVG path per line)
+- `--batch <file>` - Process multiple files: one SVG path per line, or an
+  input/output pair separated by a tab or whitespace
+
+**Output Options:**
+
+- `--output <file.png>` - Output PNG path (default: `<input basename>.png` in
+  the current directory)
+- `--jpg` - Also write a JPEG at 100% quality
+- `--delete-png-after` - Delete the PNG after the JPEG is written (requires
+  `--jpg`)
+- `--fbf-frame <N>` - Pin frame N (1-based) of an FBF.SVG (single file only)
 
 **Other Options:**
 
@@ -2579,8 +2763,8 @@ operation runs:
 | `sbb-inkscape-text2path` | Convert text→path on frame N                                          |
 | `sbb-inkscape-svg2png`   | Inkscape PNG render of frame N                                        |
 
-`sbb-svg2png` and `sbb-compare` extend the syntax to accept lists and ranges
-(`--fbf-frame 7,23,87`, `--fbf-frame 1-30`); every other tool takes one frame
+Only `sbb-svg2png` accepts lists and ranges (`--fbf-frame 7,23,87`,
+`--fbf-frame 1-30`); every other tool, `sbb-compare` included, takes one frame
 number.
 
 ```bash
@@ -2738,10 +2922,10 @@ The FBF.SVG format spec lives in the
 
 ### ⚠️ Wrong browser opened
 
-**Tools will ONLY open Chrome/Chromium** via the `--auto-open` flag.
+**Tools open files only in a Chromium-family browser** (`--auto-open`, HTML
+reports): the one svg-bbox detects, shown by `svg-bbox browsers`.
 
-If Chrome/Chromium is not found, you'll see an error message with installation
-instructions.
+If none is found, you'll see an error message with installation instructions.
 
 **CRITICAL**: Other browsers have poor SVG support. This library uses headless
 Chrome for measurements, so visual verification must use the same browser

@@ -71,7 +71,7 @@ const TOOLS = [
   {
     name: 'sbb-compare',
     description: 'Visual diff between SVGs (pixel comparison)',
-    example: 'sbb-compare a.svg b.svg diff.png',
+    example: 'sbb-compare a.svg b.svg --out-diff diff.png',
     category: 'Core'
   },
   {
@@ -84,7 +84,7 @@ const TOOLS = [
   {
     name: 'sbb-chrome-getbbox',
     description: "Get bbox info using Chrome's .getBBox() (for comparison)",
-    example: 'sbb-chrome-getbbox input.svg --json',
+    example: 'sbb-chrome-getbbox input.svg --json -',
     category: 'Chrome'
   },
   {
@@ -97,7 +97,7 @@ const TOOLS = [
   {
     name: 'sbb-inkscape-getbbox',
     description: "Get bbox info using Inkscape's query commands (for comparison)",
-    example: 'sbb-inkscape-getbbox input.svg --json',
+    example: 'sbb-inkscape-getbbox input.svg --json -',
     category: 'Inkscape'
   },
   {
@@ -115,7 +115,7 @@ const TOOLS = [
   {
     name: 'sbb-inkscape-svg2png',
     description: 'SVG to PNG export using Inkscape (requires Inkscape)',
-    example: 'sbb-inkscape-svg2png input.svg output.png --dpi 300',
+    example: 'sbb-inkscape-svg2png input.svg --output output.png --dpi 300',
     category: 'Inkscape'
   }
 ];

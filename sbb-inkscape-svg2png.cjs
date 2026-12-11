@@ -161,8 +161,7 @@ function printHelp() {
         'comprehensive control over every export parameter: dimensions, DPI, color mode, ' +
         'compression, antialiasing, background, export area, and pre-0.92 DPI handling. ' +
         'Optionally produces a JPEG at 100% quality alongside the PNG, with batch ' +
-        'processing for large icon sets. Inkscape must be installed and on PATH (or ' +
-        'pointed to via SBB_INKSCAPE_PATH).',
+        'processing for large icon sets. Inkscape must be installed and on PATH.',
       usage: [
         'sbb-inkscape-svg2png <input.svg> [options]',
         'sbb-inkscape-svg2png --batch <list.txt> [options]'

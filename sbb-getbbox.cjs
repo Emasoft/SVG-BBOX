@@ -252,7 +252,8 @@ const argParser = createArgParser({
       alias: 'l',
       valueLabel: '<list.txt>',
       description:
-        'Read SVG paths from a UTF-8 text file, one path per line. Lines ' +
+        'Read SVG paths from a UTF-8 text file, one path per line, each ' +
+        'optionally followed by element ids and --ignore-vbox. Lines ' +
         'starting with # are comments; empty lines are ignored.',
       type: 'string'
     },
@@ -295,7 +296,9 @@ const argParser = createArgParser({
     flag: '--list',
     argLabel: '<list.txt>',
     formatBody:
-      'A UTF-8 text file with one SVG path per line. Lines starting with # ' +
+      'A UTF-8 text file with one SVG path per line, optionally followed by ' +
+      'element ids and --ignore-vbox, separated by whitespace (e.g. ' +
+      '"icons.svg star arrow --ignore-vbox"). Lines starting with # ' +
       'are comments; empty lines are ignored. Both relative paths (resolved ' +
       'from the CWD) and absolute paths are accepted. The --dir flag is the ' +
       'sibling form for "every file in a folder".',

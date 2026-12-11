@@ -356,8 +356,7 @@ function printHelp() {
         'text by default; use --json to capture machine-readable results. Inkscape often ' +
         'UNDERSIZES text vs the actual visual bbox in browsers — use sbb-getbbox for ' +
         'pixel-accurate results, or sbb-chrome-getbbox for the Chromium .getBBox() variant. ' +
-        'Inkscape must be installed and on $PATH (or pointed to via --inkscape-path / ' +
-        'SBB_INKSCAPE_PATH).',
+        'Inkscape must be installed and on $PATH, or pointed to via --inkscape-path.',
       usage: [
         'sbb-inkscape-getbbox <input.svg> [options]',
         'sbb-inkscape-getbbox <input.svg> <element-id>... [options]',
@@ -408,9 +407,9 @@ function printHelp() {
           type: 'string',
           valueLabel: '<path>',
           description:
-            'Specify custom Inkscape executable path. Overrides $PATH discovery and ' +
-            '$SBB_INKSCAPE_PATH. Useful when Inkscape is installed in a non-standard ' +
-            'location (e.g. macOS .app bundle, custom build).'
+            'Specify custom Inkscape executable path. Overrides $PATH discovery. ' +
+            'Useful when Inkscape is installed in a non-standard location (e.g. macOS ' +
+            '.app bundle, custom build).'
         },
         {
           name: 'fbf-frame',
@@ -435,10 +434,13 @@ function printHelp() {
         ]
       },
       environment: { inkscape: true },
+      // WHY: an unknown flag and a missing input file exit 1 (measured); Inkscape not found
+      // also calls process.exit(1), and the input path check, which runs after Inkscape is
+      // found, throws a ValidationError that runCLI maps to 10 (both read in the code).
       exitCodes: [
         [0, 'Success — bbox(es) computed and reported'],
-        [1, 'Generic error (Inkscape failure, query timeout, etc.)'],
-        [2, 'Invalid argument / file not found / Inkscape not installed']
+        [1, 'Invalid argument, input file not found, Inkscape not found, or Inkscape failure'],
+        [10, 'Input path outside the current directory, or not a .svg file']
       ],
       notes:
         "COMPARISON NOTES: Inkscape's --query-* commands often UNDERSIZE text elements due " +

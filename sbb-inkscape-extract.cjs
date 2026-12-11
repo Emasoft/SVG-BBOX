@@ -101,7 +101,7 @@ function printHelp() {
         '(addressed by ID) from an SVG file as a standalone SVG. Useful for pulling icons ' +
         'out of sprite sheets, isolating logos, or building per-element comparisons against ' +
         'sbb-extract (SvgVisualBBox) and sbb-chrome-extract (Chrome .getBBox()). Inkscape ' +
-        'must be installed and on $PATH (or pointed to via SBB_INKSCAPE_PATH).',
+        'must be installed and on $PATH.',
       usage: [
         'sbb-inkscape-extract <input.svg> --id <object-id> [options]',
         'sbb-inkscape-extract <input.svg> --id <object-id> --output <out.svg> [options]',

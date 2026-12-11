@@ -846,8 +846,8 @@ which calls `extractFbfFrame()` internally before any other processing:
 | `sbb-inkscape-text2path` | Convert text → path on frame N                                              |
 | `sbb-inkscape-svg2png`   | Inkscape PNG render of frame N                                              |
 
-`sbb-svg2png` and `sbb-compare` extend the syntax to accept lists and ranges
-(`--fbf-frame 7,23,87`, `--fbf-frame 1-30`); every other tool takes a single
+Only `sbb-svg2png` accepts lists and ranges (`--fbf-frame 7,23,87`,
+`--fbf-frame 1-30`); every other tool, `sbb-compare` included, takes a single
 frame number.
 
 **No size limit applies to FBF.SVG inputs.** A multi-hour 60 fps vector
