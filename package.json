@@ -144,7 +144,7 @@
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-vitest": "^0.5.4",
     "jsdom": "^27.4.0",
     "prettier": "^3.8.0",
