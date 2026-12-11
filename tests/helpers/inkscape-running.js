@@ -11,6 +11,7 @@
  */
 
 import { execFileSync } from 'child_process';
+import { existsSync } from 'fs';
 
 /**
  * Decide from a process listing whether a real Inkscape process is present.
@@ -70,5 +71,38 @@ export function isInkscapeRunning() {
     return hasInkscapeProcess(listing, process.platform);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Gate for tests that launch Inkscape: it must be installed where the CLIs
+ * look for it AND already running.
+ *
+ * WHY synchronous and part of the skip condition: a runtime check inside a test
+ * body that returns early reports a PASS for a test that never ran.
+ * WHY filesystem paths besides PATH: macOS users routinely install the .app
+ * bundle without adding the binary to PATH. 'which'/'where' only search PATH;
+ * they never execute Inkscape.
+ *
+ * @returns {boolean} True when the Inkscape tests can run
+ */
+export function canRunInkscapeTests() {
+  if (!isInkscapeRunning()) {
+    return false;
+  }
+  try {
+    execFileSync(process.platform === 'win32' ? 'where' : 'which', ['inkscape'], {
+      stdio: 'ignore',
+      timeout: 5000
+    });
+    return true;
+  } catch {
+    return [
+      '/Applications/Inkscape.app/Contents/MacOS/inkscape',
+      '/opt/homebrew/bin/inkscape',
+      '/usr/local/bin/inkscape',
+      '/usr/bin/inkscape',
+      'C:\\Program Files\\Inkscape\\bin\\inkscape.exe'
+    ].some((candidate) => existsSync(candidate));
   }
 }

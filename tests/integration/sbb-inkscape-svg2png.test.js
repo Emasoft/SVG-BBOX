@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
-import { isInkscapeRunning } from '../helpers/inkscape-running.js';
+import { canRunInkscapeTests } from '../helpers/inkscape-running.js';
 
 const execFilePromise = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -26,37 +26,10 @@ const TEMP_DIR = path.join(__dirname, '../.tmp-inkscape-svg2png-tests');
 // cold Inkscape start takes minutes, so tests that launch it run only when
 // Inkscape is already running (owner order, 2026-12-10). See
 // tests/helpers/inkscape-running.js — the gate never launches Inkscape.
-const INKSCAPE_RUNNING = isInkscapeRunning();
+const INKSCAPE_RUNNING = canRunInkscapeTests();
 
 // INKSCAPE_EXEC_TIMEOUT: Timeout for Inkscape-based operations
 const INKSCAPE_EXEC_TIMEOUT = CLI_TIMEOUT_MS * 4;
-
-// Check if Inkscape is available WITHOUT launching it.
-// WHY: `inkscape --version` is slow on macOS power-user setups (10k+ fonts
-// → 30-60s cold start to build font cache). Under parallel test load that
-// easily exceeds any timeout, producing false negatives that skip the
-// entire test file even though Inkscape is fully installed.
-// WHY check filesystem paths in addition to PATH: macOS users routinely
-// install Inkscape as an .app bundle (/Applications/Inkscape.app/...)
-// without adding the binary to $PATH. We mirror the path list that
-// sbb-inkscape-getbbox.cjs uses for actual invocation, with macOS .app
-// bundle first since that's the most common install location.
-async function checkInkscapeAvailable() {
-  try {
-    await execFilePromise('which', ['inkscape'], { timeout: 5000 });
-    return true;
-  } catch {
-    // Fall through to filesystem check.
-  }
-  const commonPaths = [
-    '/Applications/Inkscape.app/Contents/MacOS/inkscape', // macOS .app bundle
-    '/opt/homebrew/bin/inkscape', // macOS Homebrew ARM
-    '/usr/local/bin/inkscape', // macOS Homebrew Intel / generic Linux
-    '/usr/bin/inkscape', // Linux distro packages
-    'C:\\Program Files\\Inkscape\\bin\\inkscape.exe' // Windows
-  ];
-  return commonPaths.some((p) => fs.existsSync(p));
-}
 
 // Helper to run sbb-inkscape-svg2png
 async function runSvg2Png(inputSvg, args = []) {
@@ -75,13 +48,9 @@ async function runSvg2Png(inputSvg, args = []) {
 }
 
 describe('sbb-inkscape-svg2png Integration Tests', () => {
-  let inkscapeAvailable = false;
-
-  beforeAll(async () => {
+  beforeAll(() => {
     // WHY: no setup when the Inkscape gate is off — every test that needs it is skipped.
     if (!INKSCAPE_RUNNING) return;
-
-    inkscapeAvailable = await checkInkscapeAvailable();
 
     // Create temp directory for test outputs
     if (!fs.existsSync(TEMP_DIR)) {
@@ -98,11 +67,6 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
 
   describe.skipIf(!INKSCAPE_RUNNING)('Basic PNG Export', () => {
     it('should convert SVG to PNG', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg');
 
       // Check output file exists
@@ -121,11 +85,6 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
 
     it('should export circle SVG to PNG', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-circle.svg');
 
       expect(fs.existsSync(outputPath)).toBe(true);
@@ -138,11 +97,6 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
 
   describe.skipIf(!INKSCAPE_RUNNING)('With Dimensions', () => {
     it('should export with specific width and height', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', [
         '--width',
         '256',
@@ -160,11 +114,6 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
 
   describe.skipIf(!INKSCAPE_RUNNING)('With DPI', () => {
     it('should export with custom DPI', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', ['--dpi', '150']);
 
       expect(fs.existsSync(outputPath)).toBe(true);
@@ -176,22 +125,12 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
 
   describe.skipIf(!INKSCAPE_RUNNING)('Export Area Options', () => {
     it('should export with area-page option', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', ['--area-page']);
 
       expect(fs.existsSync(outputPath)).toBe(true);
     });
 
     it('should export with area-drawing option', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', ['--area-drawing']);
 
       expect(fs.existsSync(outputPath)).toBe(true);
@@ -200,22 +139,12 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
 
   describe.skipIf(!INKSCAPE_RUNNING)('Compression and Quality', () => {
     it('should export with compression level', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', ['--compression', '9']);
 
       expect(fs.existsSync(outputPath)).toBe(true);
     });
 
     it('should export with antialiasing level', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', ['--antialias', '3']);
 
       expect(fs.existsSync(outputPath)).toBe(true);
@@ -224,11 +153,6 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
 
   describe.skipIf(!INKSCAPE_RUNNING)('Background Options', () => {
     it('should export with background color', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', ['--background', 'white']);
 
       expect(fs.existsSync(outputPath)).toBe(true);
@@ -238,11 +162,6 @@ describe('sbb-inkscape-svg2png Integration Tests', () => {
     });
 
     it('should export with background and opacity', async () => {
-      if (!inkscapeAvailable) {
-        console.warn('⚠️  Skipping test: Inkscape not installed');
-        return;
-      }
-
       const { outputPath } = await runSvg2Png('simple-rect.svg', [
         '--background',
         '#ff0000',
