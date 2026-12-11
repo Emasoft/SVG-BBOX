@@ -150,9 +150,18 @@ considerations.
 **Mitigations:**
 
 - Use latest Puppeteer (bundles recent Chrome)
-- Run with sandbox enabled (default)
 - Set resource limits (memory, CPU time)
-- Use `--no-sandbox` only when absolutely necessary (CI environments)
+- Run the tools in a container or VM for untrusted input. Chrome's own sandbox
+  is **off** in the headless browsers the tools start for measuring and
+  rendering (backends `puppeteer`, `cdp`, `launcher`): they get `--no-sandbox`,
+  `--disable-setuid-sandbox` and `--disable-dev-shm-usage`
+  (`SECURE_BROWSER_ARGS` in `lib/puppeteer-utils.cjs`, plus each tool's own
+  launch options), so that headless Chrome starts in Docker/CI. There is no
+  option to turn the sandbox back on. Exceptions: `sbb-test`'s fallback launch
+  (another installed browser, tried when the detected one fails) passes no
+  sandbox flags; the attach and `undetectable` backends use a browser started
+  elsewhere, with its own flags. The window `--auto-open` opens to show a result
+  is not covered by this note.
 
 ### Recommended Security Practices
 

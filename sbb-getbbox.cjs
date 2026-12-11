@@ -314,10 +314,12 @@ const argParser = createArgParser({
       }
     ]
   },
+  // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
   exitCodes: [
     [0, 'Success'],
-    [1, 'Invalid argument or runtime error'],
-    [2, 'File not found / unreadable']
+    [1, 'Invalid or unknown flag, or runtime error'],
+    [10, 'Invalid argument, e.g. an input path outside the allowed directories'],
+    [20, 'Input file not found']
   ],
   minPositional: 0,
   maxPositional: Infinity

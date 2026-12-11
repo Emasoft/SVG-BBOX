@@ -311,10 +311,12 @@ function showHelp() {
           }
         ]
       },
+      // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
         [0, 'Success — tests ran (see JSON for individual function results)'],
         [1, 'Runtime error (browser launch failed, library missing, etc.)'],
-        [2, 'Invalid arguments or input file not readable']
+        [10, 'Invalid argument, e.g. an input path outside the allowed directories'],
+        [20, 'Input file not found']
       ],
       notes:
         'Output files (written to the current directory): ' +

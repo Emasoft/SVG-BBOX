@@ -450,10 +450,10 @@ function printHelp() {
           }
         ]
       },
+      // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
-        [0, 'Success'],
-        [1, 'Invalid argument or runtime error'],
-        [2, 'File not found / unreadable']
+        [0, 'Success; a file that cannot be measured is shown as "error:", exit stays 0'],
+        [1, 'Invalid argument, file not found, or runtime error']
       ],
       notes:
         'sbb-chrome-getbbox returns the geometric bbox computed by the browser ' +

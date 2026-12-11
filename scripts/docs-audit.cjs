@@ -131,27 +131,32 @@ function extractTimeoutConstants() {
 /**
  * Extract exported functions from SvgVisualBBox.js
  * WHY: Validates that API.md documents all public API
+ * WHY the last return block, keys per line, comments stripped: the export
+ * object holds comments and an inline function body (isFbfSvg), so the old
+ * [^}]+ block match stopped at that body's closing brace and found nothing,
+ * and a word scan of the block would report comment words as exports.
  */
 function extractExportedFunctions() {
   const content = readFile(FILES.svgVisualBBox);
 
-  // Find the return statement at the end that exports public API
-  // Pattern: return { funcName: funcName, ... };
-  const exportMatch = content.match(/return\s*\{([^}]+)\};?\s*\}\);?\s*$/);
-  if (!exportMatch) {
+  // The UMD factory ends with: return { ... };  then  }); and no later
+  // "return {" may sit inside the captured block (else the match would start
+  // at the first "return {" of the file).
+  const exportMatch = content.match(
+    /return\s*\{((?:(?!return\s*\{)[\s\S])*?)\n\s*\};?\s*\}\);?\s*$/
+  );
+  if (!exportMatch || !exportMatch[1]) {
     throw new Error('Could not find exports in SvgVisualBBox.js');
   }
 
-  const exportBlock = exportMatch[1];
+  const exportBlock = exportMatch[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const functions = [];
 
-  // Extract function names from export block
-  // Handles both: funcName: funcName and funcName
-  const funcRegex = /(\w+)\s*(?::\s*\w+)?/g;
+  // One key per line: "name: value" or shorthand "name,"
+  const keyRegex = /^\s*(\w+)\s*(?::|,|$)/gm;
   let match;
-  while ((match = funcRegex.exec(exportBlock)) !== null) {
-    // Skip if it's just whitespace or comma
-    if (match[1] && !['function', 'const', 'let', 'var'].includes(match[1])) {
+  while ((match = keyRegex.exec(exportBlock)) !== null) {
+    if (match[1]) {
       functions.push(match[1]);
     }
   }
@@ -368,15 +373,18 @@ function validateCdnPaths() {
   const files = ['README.md', 'API.md', 'INSTALL.md'];
 
   // Expected CDN URL patterns
+  // WHY ) < > and backtick end the file part: a Markdown link [x](URL), an
+  // HTML attribute or a code span closes right after the file name, and the old
+  // [^\s'"]+ took that closing character into the name (6 false FAILs).
   const cdnPatterns = [
     {
       name: 'unpkg',
-      pattern: /https:\/\/unpkg\.com\/svg-bbox(@[^/]+)?\/([^\s'"]+)/g,
+      pattern: /https:\/\/unpkg\.com\/svg-bbox(@[^/]+)?\/([^\s'"`)<>]+)/g,
       expectedBase: 'https://unpkg.com/svg-bbox'
     },
     {
       name: 'jsdelivr',
-      pattern: /https:\/\/cdn\.jsdelivr\.net\/npm\/svg-bbox(@[^/]+)?\/([^\s'"]+)/g,
+      pattern: /https:\/\/cdn\.jsdelivr\.net\/npm\/svg-bbox(@[^/]+)?\/([^\s'"`)<>]+)/g,
       expectedBase: 'https://cdn.jsdelivr.net/npm/svg-bbox'
     }
   ];
@@ -749,8 +757,17 @@ function validateSetViewBoxOnObjectsOptions() {
     }
   }
 
-  // Check if API.md documents an 'animate' option (which shouldn't exist)
-  if (/setViewBoxOnObjects[\s\S]*?animate/i.test(apiContent)) {
+  // Check if API.md documents an 'animate' option (which shouldn't exist).
+  // WHY only the setViewBoxOnObjects section: the old test matched any later
+  // 'animate' in the file, e.g. the FBF.SVG <animate> element prose.
+  const sectionMatch = apiContent.match(/^###\s*`setViewBoxOnObjects\(\)`[\s\S]*?(?=^##\s)/m);
+  const section = sectionMatch ? sectionMatch[0] : '';
+  // WHY warn: without the section the animate check below would pass on nothing.
+  if (!sectionMatch) {
+    results.warnings.push('API.md: no "### `setViewBoxOnObjects()`" section found');
+    console.log(`  ${c('yellow', SYM.warn)} API.md: setViewBoxOnObjects section not found`);
+  }
+  if (/\banimate\b/i.test(section)) {
     const animateInActual = actualOptions.has('animate');
     if (!animateInActual) {
       results.warnings.push(

@@ -189,74 +189,73 @@ bun add -g svg-bbox
 
 ### Bun's "minimum release age" — fresh-publish gotcha
 
-By default Bun's resolver **blocks any package version published less than 3
-days ago** (`minimum-release-age: 259200`). This is a defence against
-account-takeover attacks. If you try to install a brand-new svg-bbox release
-within that window, Bun fails with:
+Bun can refuse package versions published less than N seconds ago. The gate is
+**off by default** (Bun's `install.minimumReleaseAge` defaults to `null`); it is
+on only if you set it, in a `bunfig.toml`:
 
-```
-error: No version matching "svg-bbox" found for specifier "1.3.0"
-       (blocked by minimum-release-age: 259200 seconds)
-```
-
-Workarounds — pick whichever fits your context:
-
-```bash
-# One-off install (recommended): override per-command
-bun add svg-bbox@1.3.0 --minimum-release-age 0
-
-# Persistent (all installs in this shell)
-BUN_CONFIG_MINIMUM_RELEASE_AGE=0 bun add svg-bbox
-
-# Or wait 3 days and bun installs the version normally
+```toml
+[install]
+minimumReleaseAge = 259200 # 3 days, in seconds
 ```
 
-`npm` / `pnpm` / `yarn` do not implement this policy and are unaffected.
+or per command with `bun add --minimum-release-age <seconds>`. With the gate on,
+a brand-new svg-bbox release is blocked until it is old enough, and Bun reports
+it as `blocked by minimum-release-age`. To let svg-bbox through while keeping
+the gate for everything else, exclude it in the same `bunfig.toml`:
+
+```toml
+[install]
+minimumReleaseAge = 259200
+minimumReleaseAgeExcludes = ["svg-bbox"]
+```
+
+Or wait until the version is older than your threshold. `npm`, `pnpm` and `yarn`
+do not apply Bun's setting.
 
 ### Postinstall scripts (what runs, and how to opt out)
 
-`svg-bbox` itself ships **no `postinstall`** hook. However, two transitive
-dependencies do — and `npm install` runs them by default:
-
-| Dependency  | Postinstall does                       | Disk impact |
-| ----------- | -------------------------------------- | ----------- |
-| `puppeteer` | Downloads a matching Chromium build    | ~150 MB     |
-| `esbuild`   | Downloads the platform-specific binary | ~10 MB      |
+`svg-bbox` itself ships **no** `install` or `postinstall` hook. Its dependency
+`puppeteer` has one (`node install.mjs`, Puppeteer's browser download step), and
+`npm install` runs it by default. Other packages in the dependency tree may have
+their own.
 
 If you would rather use your **system Chrome** (or you are on a sandboxed CI /
 air-gapped network and want zero downloads), skip them at install time:
 
 ```bash
-# npm / pnpm / yarn: --ignore-scripts disables ALL postinstall hooks
+# npm / pnpm / yarn: --ignore-scripts disables ALL lifecycle scripts
 npm install svg-bbox --ignore-scripts
 pnpm install svg-bbox --ignore-scripts
 yarn add svg-bbox --ignore-scripts
-
-# bun: postinstall scripts are OFF by default unless the package is in
-# `trustedDependencies`. svg-bbox lists puppeteer/sharp/esbuild there for
-# convenience — you can drop them from your own package.json if you don't
-# want the auto-download.
 ```
 
-Then either point the toolkit at your system Chrome:
+Bun runs a dependency's lifecycle script only when the package is in your
+project's `trustedDependencies` or in Bun's built-in list of trusted packages.
+The `trustedDependencies` in svg-bbox's own `package.json` (puppeteer, sharp,
+esbuild) apply only when you install inside a clone of this repository.
+
+Then point the toolkit at your system Chrome (or let it detect one, see
+[Browser Configuration](#browser-configuration)):
 
 ```bash
-export SVG_BBOX_BROWSER_PATH="/path/to/chrome"   # or use the macOS/Linux paths svg-bbox auto-detects
+export SVG_BBOX_BROWSER_PATH="/path/to/chrome"   # or SVG_BBOX_BROWSER=<id>
 export SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1          # suppress any future auto-downloads
 ```
 
-…or run the **opt-in** browser installer when you actually need it:
+Without these, the browser tools download Puppeteer's Chrome on first use when
+no browser is found. There is **no** `svg-bbox install-browsers` command
+(`svg-bbox install-browsers` exits 1 with `Unknown argument`).
+`install-browsers` is a `package.json` script of this repository, for a clone
+only:
 
 ```bash
-# Manually run the browser-install step that the postinstall would have run
-npm exec -- svg-bbox install-browsers
-# or
-bunx svg-bbox install-browsers
+# in a clone of SVG-BBOX
+bun run install-browsers   # playwright install --with-deps chromium && npx puppeteer browsers install chrome
 ```
 
-The `svg-bbox install-browsers` script runs
-`playwright install --with-deps chromium && npx puppeteer browsers install chrome`.
-Nothing is downloaded unless you invoke it.
+From an installed package, download Puppeteer's Chrome with
+`npx puppeteer browsers install chrome` (see
+[Using Puppeteer's Browser Installer](#using-puppeteers-browser-installer)).
 
 ### Clean uninstall
 
@@ -381,8 +380,22 @@ Every tool also exposes:
 
 - `-h, --help` — full help screen
 - `-v, --version` — version string
-- A consistent EXIT CODES table (see each tool's `--help`). `sbb-compare` uses 0
-  (identical), 1 (images differ) and 2 (any error).
+- An EXIT CODES table in its `--help`. The codes differ per tool:
+  - `sbb-compare`: 0 identical, 1 images differ, 2 any error it catches (missing
+    file, unknown flag, bad `--fbf-frame`, bad `--batch` file, path outside the
+    allowed directories). A crash outside its own error handling (an uncaught
+    exception or unhandled promise rejection) still exits 1.
+  - `sbb-getbbox`, `sbb-svg2png`, `sbb-fix-viewbox`, `sbb-test`, common codes: 0
+    success, 10 invalid argument (e.g. a path outside the allowed directories),
+    20 input file not found, 1 an error with no mapped code. An unknown flag
+    exits 1 in `sbb-getbbox` and 10 in `sbb-fix-viewbox`; `sbb-svg2png` only
+    warns about it and `sbb-test` ignores it.
+  - `sbb-extract`, `sbb-chrome-extract`: 0 success, 1 any error.
+  - `sbb-chrome-getbbox`: 0 success, 1 invalid argument or missing file; a file
+    that cannot be measured is printed as `error:` and the exit code stays 0.
+  - The other codes a thrown error can map to are in `EXIT_CODES`
+    (`lib/security-utils.cjs`), applied by `getExitCode()` in
+    `lib/cli-utils.cjs`.
 
 ### From Source
 
@@ -420,6 +433,12 @@ browser. Alternatively, you can use your system Chrome by setting the
 - Platform-specific commands handled automatically (Chrome detection, file
   opening)
 - Works with file paths containing spaces on all platforms
+- `sbb-getbbox`, `sbb-svg2png`, `sbb-fix-viewbox`, `sbb-extract`, `sbb-test` and
+  `sbb-compare` read input files only from inside the current directory or one
+  of its subfolders; any other path, absolute or relative, fails with
+  `File path outside allowed directories`. Only `sbb-svg2png` and `sbb-compare`
+  accept `--allow-paths <dirs>` or `--trusted-mode` to read from elsewhere.
+  `sbb-chrome-getbbox` and `sbb-chrome-extract` do not apply this check today.
 - Pure Node.js CLI tools (no bash scripts required)
 
 **Platform-specific notes:**
@@ -434,7 +453,7 @@ browser. Alternatively, you can use your system Chrome by setting the
 
 ```powershell
 # PowerShell example
-sbb-getbbox "C:\My Files\drawing.svg"
+cd "C:\My Files"; sbb-getbbox drawing.svg
 ```
 
 </details>
@@ -449,7 +468,7 @@ sbb-getbbox "C:\My Files\drawing.svg"
 ```bash
 # macOS example
 chmod +x node_modules/.bin/sbb-*  # Make executable (first time only)
-sbb-getbbox ~/Documents/drawing.svg
+cd ~/Documents && sbb-getbbox drawing.svg
 ```
 
 </details>
@@ -463,7 +482,7 @@ sbb-getbbox ~/Documents/drawing.svg
 ```bash
 # Linux example
 chmod +x node_modules/.bin/sbb-*  # Make executable (first time only)
-sbb-getbbox /home/user/drawings/test.svg
+cd /home/user/drawings && sbb-getbbox test.svg
 ```
 
 </details>
@@ -472,30 +491,123 @@ sbb-getbbox /home/user/drawings/test.svg
 
 ## Browser Configuration
 
-svg-bbox uses Chrome/Chromium for accurate SVG measurements via Puppeteer. By
-default, it automatically detects and uses an available browser.
+The browser tools (`sbb-getbbox`, `sbb-extract`, `sbb-svg2png`,
+`sbb-fix-viewbox`, `sbb-compare`, `sbb-test`, `sbb-chrome-getbbox`,
+`sbb-chrome-extract`) measure and render in a Chromium-family browser. Two
+choices are separate: **which browser** (detection, below) and **how it is
+driven** (the backend, further below). The `sbb-inkscape-*` tools use Inkscape
+and none of this applies to them.
 
-### Environment Variables
+### See what svg-bbox detects
 
-| Variable                         | Purpose                                         | Example             |
-| -------------------------------- | ----------------------------------------------- | ------------------- |
-| `SVG_BBOX_SKIP_BROWSER_DOWNLOAD` | Disable automatic Chrome download               | `1` or `true`       |
-| `SVG_BBOX_BROWSER_PATH`          | Use a specific browser executable               | `/path/to/chrome`   |
-| `PUPPETEER_EXECUTABLE_PATH`      | Puppeteer's native browser path override        | `/path/to/chromium` |
-| `SVG_BBOX_NO_OPEN`               | Never open previews/reports in a browser window | `1`                 |
+```bash
+svg-bbox browsers
+```
+
+It lists every installed Chromium-family browser (id, label, version, path,
+source), marks with `*` the one svg-bbox would use, and says whether a
+debuggable browser answers on `127.0.0.1:9222`. It exits 1 when
+`SVG_BBOX_BROWSER` names a browser that is unknown or not installed.
 
 ### Browser Detection Order
 
-svg-bbox searches for browsers in this priority order:
+The first match wins:
 
-1. **User-specified path** (`SVG_BBOX_BROWSER_PATH` or
-   `PUPPETEER_EXECUTABLE_PATH`)
-2. **Puppeteer's bundled Chrome** (most reliable, auto-downloaded on first use)
-3. **System Chrome** (installed via package manager or download)
-4. **System Chromium** (common on Linux distros like Debian/Ubuntu)
+1. `SVG_BBOX_BROWSER_PATH`, then `PUPPETEER_EXECUTABLE_PATH`: an absolute path.
+   A relative path is an error; a path that does not exist prints a warning and
+   detection goes on.
+2. `SVG_BBOX_BROWSER=<id>`: an installed browser by id. An unknown or
+   not-installed id is an error that lists the valid and the installed ids.
+3. Puppeteer's own Chrome, if already downloaded.
+4. `CHROME_PATH`, then `CHROME_BIN`: an absolute path. Unlike step 1, a relative
+   path only prints a warning and is skipped; a missing path also warns. They
+   rank below Puppeteer's Chrome because CI images often set them for other
+   tools.
+5. Installed browsers, in this order of ids: `chrome`, `chrome-beta`,
+   `chrome-dev`, `chrome-canary`, `chromium`, `brave`, `brave-beta`,
+   `brave-nightly`, `edge`, `edge-beta`, `edge-dev`, `vivaldi`, `opera`, `arc`.
+6. The newest Chromium in Playwright's cache (`PLAYWRIGHT_BROWSERS_PATH`, or
+   Playwright's default cache folder).
 
-If no browser is found and auto-download is enabled, Puppeteer's Chrome is
-downloaded automatically.
+If nothing is found, Puppeteer's Chrome is downloaded on first use, unless
+`SVG_BBOX_SKIP_BROWSER_DOWNLOAD` is `1` or `true`.
+
+Per run, the browser tools also take:
+
+| Flag                    | Same as                        |
+| ----------------------- | ------------------------------ |
+| `--browser <id>`        | `SVG_BBOX_BROWSER=<id>`        |
+| `--browser-path <path>` | `SVG_BBOX_BROWSER_PATH=<path>` |
+
+`--browser <id>` without `--browser-path` also unsets `SVG_BBOX_BROWSER_PATH`
+and `PUPPETEER_EXECUTABLE_PATH` for that run, so the id is not outranked.
+
+### Browser backends
+
+`--backend <id>` (or `SVG_BBOX_BACKEND`) picks how the browser is started and
+driven. Precedence: `--backend`, then `SVG_BBOX_BACKEND`, then `SBB_BROWSER_WS`
+(used by the test suite: attach to its shared browser), then `puppeteer`. An
+unknown id is an error that lists the valid ids.
+
+| Backend            | What it does                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `puppeteer`        | Default. Puppeteer launches the detected browser, headless.                                                                                                |
+| `puppeteer-attach` | Puppeteer connects to a running browser at `--cdp-url`, in a browser context of its own: its tabs are left alone, it is never closed.                      |
+| `cdp`              | Launches the detected browser and drives it over the DevTools protocol directly, without Puppeteer (`lib/cdp-direct.cjs`).                                 |
+| `cdp-attach`       | Like `cdp`, but attaches to a running browser at `--cdp-url` and never closes it.                                                                          |
+| `launcher`         | `chrome-launcher` starts the detected browser headless with a fresh temporary profile (removed afterwards); Puppeteer drives it.                           |
+| `undetectable`     | Starts a profile of the Undetectable app through its local API and attaches to it. **Tested only against a mock of that API, never against the real app.** |
+| `auto`             | `puppeteer` when a browser is installed; otherwise `cdp-attach` to `http://127.0.0.1:9222` if a browser answers there within 1 s; otherwise `puppeteer`.   |
+
+Backend flags (each also has the environment variable shown):
+
+| Flag                          | Variable                            | Meaning                                                                                                      |
+| ----------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--backend <id>`              | `SVG_BBOX_BACKEND`                  | The backend, from the table above.                                                                           |
+| `--cdp-url <url>`             | `SVG_BBOX_CDP_URL`                  | The running browser for `puppeteer-attach` and `cdp-attach`: `http://127.0.0.1:9222` or a `ws://` URL.       |
+| `--cdp-allow-remote`          | `SVG_BBOX_CDP_ALLOW_REMOTE=1`       | Allow a host other than this machine (a warning is printed: whoever reaches that port controls the browser). |
+| `--undetectable-profile <id>` | `SVG_BBOX_UNDETECTABLE_PROFILE`     | Profile to start (letters, digits, `-`, `_`). Required for `undetectable`.                                   |
+| `--undetectable-keep-open`    | `SVG_BBOX_UNDETECTABLE_KEEP_OPEN=1` | Leave the profile running when the run ends (default: it is stopped).                                        |
+| (none)                        | `SVG_BBOX_UNDETECTABLE_URL`         | Address of the Undetectable local API (default `http://127.0.0.1:25325`).                                    |
+| (none)                        | `SVG_BBOX_CDP_TIMEOUT`              | Milliseconds before a DevTools call of `lib/cdp-direct.cjs` times out (`cdp`, `cdp-attach`, `undetectable`). |
+
+Limits of the current code:
+
+- `--cdp-url` is used only by `puppeteer-attach` and `cdp-attach`. The
+  `puppeteer`, `cdp`, `launcher` and `undetectable` backends ignore it without a
+  warning, and `auto` always probes `http://127.0.0.1:9222`.
+- The attach backends and the Undetectable API URL refuse a host other than this
+  machine unless `--cdp-allow-remote` (or `SVG_BBOX_CDP_ALLOW_REMOTE=1`) is
+  given.
+- The browser to attach to must have been started with
+  `--remote-debugging-port`; Chrome 136 and later also need a non-default
+  `--user-data-dir` for that.
+- Attaching to an Undetectable profile that is already open is not supported:
+  the run fails if the app does not start the profile.
+
+The flags are turned into the environment variables above, so a tool that starts
+another tool passes the choice on.
+
+### Environment Variables
+
+| Variable                         | Purpose                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `SVG_BBOX_BROWSER_PATH`          | Absolute path of the browser executable (detection step 1)                   |
+| `PUPPETEER_EXECUTABLE_PATH`      | Same, used when `SVG_BBOX_BROWSER_PATH` is unset                             |
+| `SVG_BBOX_BROWSER`               | Installed browser by id (step 2)                                             |
+| `CHROME_PATH`, `CHROME_BIN`      | Absolute browser path (step 4)                                               |
+| `PLAYWRIGHT_BROWSERS_PATH`       | Playwright's browser cache, searched in step 6                               |
+| `PUPPETEER_CACHE_DIR`            | Where Puppeteer's Chrome is looked for (default `~/.cache/puppeteer`)        |
+| `PUPPETEER_CHROME_VERSION`       | Build id of Puppeteer's Chrome to look for (default: the one Puppeteer pins) |
+| `SVG_BBOX_SKIP_BROWSER_DOWNLOAD` | `1` or `true`: never download Puppeteer's Chrome                             |
+| `SVG_BBOX_NO_OPEN`               | `1`: never open previews/reports in a browser window                         |
+| `SVG_BBOX_BACKEND` and the rest  | See [Browser backends](#browser-backends)                                    |
+
+`lib/chrome-pool.cjs` also reads `SVG_BBOX_MAX_BROWSERS` (default 3),
+`SVG_BBOX_MAX_QUEUE_SIZE` (50), `SVG_BBOX_BROWSER_IDLE_TIMEOUT` (30000 ms),
+`SVG_BBOX_BROWSER_MAX_USE_TIME` (300000 ms), `SVG_BBOX_BROWSER_CLOSE_TIMEOUT`
+(10000 ms), `SVG_BBOX_GUARDIAN_INTERVAL` (5000 ms) and `SVG_BBOX_POOL_VERBOSE`
+(`true`), but no CLI tool loads that module.
 
 ### Disabling Automatic Downloads
 
@@ -629,19 +741,12 @@ npx puppeteer browsers install chrome
 
 ```bash
 # Check which browser svg-bbox will use
-node -e "console.log(require('svg-bbox/lib/ensure-browser.cjs').getBrowserStatus())"
+svg-bbox browsers
 ```
 
-Output example:
-
-```json
-{
-  "installed": true,
-  "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "source": "system-chrome",
-  "downloadDisabled": false
-}
-```
+See [See what svg-bbox detects](#see-what-svg-bbox-detects). The
+`svg-bbox/lib/ensure-browser.cjs` module cannot be `require`d from an installed
+package: `package.json` `exports` does not list it.
 
 ---
 
@@ -1499,6 +1604,11 @@ node sbb-svg2png.cjs input.svg output.png \
   [--auto-open]
 ```
 
+`--scale` is a resolution multiplier from 1 to 32 (default 4). A value outside
+that range, or not a number, stops the tool with
+`Error: --scale must be a number from 1 to 32` and exit code 1, before any
+browser starts.
+
 #### Security Options
 
 By default, `sbb-svg2png` only allows access to files within the current working
@@ -1845,6 +1955,11 @@ node sbb-getbbox.cjs <svg-file> [object-ids...] [--ignore-vbox] [--sprite] [--js
 node sbb-getbbox.cjs --dir <directory> [--filter <regex>] [--sprite] [--json <file>]
 ```
 
+`--filter` cannot take a regex that starts with `-`: the parser reads it as a
+flag (`Missing value for flag: --filter`, exit 1), and `--filter=-x` is rejected
+as an unknown flag. Write the leading `-` as a character class instead, e.g.
+`--filter "[-]draft"`.
+
 **List file:**
 
 ```bash
@@ -2151,6 +2266,13 @@ node sbb-inkscape-getbbox.cjs drawing.svg \
 node sbb-inkscape-getbbox.cjs drawing.svg \
   --inkscape-path /usr/local/bin/inkscape
 ```
+
+There is no environment variable for the Inkscape path (`SBB_INKSCAPE_PATH`,
+listed by `--help` up to v1.3.1, is not read by any code). The one Inkscape
+variable is `SBB_INKSCAPE_JITTER_MS`: the maximum random delay, in ms, before
+Inkscape is started. Without it there is no delay, except under `VITEST` or `CI`
+(up to 5000 ms); `0` turns the delay off, an invalid value prints a warning and
+is ignored.
 
 ---
 
@@ -2539,12 +2661,14 @@ The FBF.SVG format spec lives in the
 
 ### 💥 Puppeteer / browser fails to launch
 
-- Make sure **Chrome** or **Chromium** is installed.
+- Make sure a Chromium-family browser is installed, then run `svg-bbox browsers`
+  to see which one svg-bbox would use.
 - If Puppeteer can't find a browser:
   - Try installing the default Chromium:
     `bunx puppeteer browsers install chrome` or
     `npx puppeteer browsers install chrome`.
-  - Or set `PUPPETEER_EXECUTABLE_PATH` to your Chrome/Chromium binary.
+  - Or set `SVG_BBOX_BROWSER_PATH` (or `PUPPETEER_EXECUTABLE_PATH`) to the
+    browser binary, or pass `--browser <id>` / `--browser-path <path>`.
 
 **Installing Chrome/Chromium:**
 

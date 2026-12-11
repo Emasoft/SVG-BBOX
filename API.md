@@ -89,6 +89,16 @@ Puppeteer-injection pattern — see the
 [Pattern C](README.md#pattern-c--bbox-computation-in-node-puppeteer-injection-pattern)
 example in the README, or any of the shipped CLI tools.
 
+### Which browser the CLI tools use
+
+This page covers the library, which runs in whatever page loads it. The CLI
+tools pick their browser (`SVG_BBOX_BROWSER_PATH`, `SVG_BBOX_BROWSER`,
+`--browser`, `--browser-path`, ...) and the way to drive it (`--backend`
+`puppeteer`, `puppeteer-attach`, `cdp`, `cdp-attach`, `launcher`,
+`undetectable`, `auto`) as described in
+[README Browser Configuration](README.md#browser-configuration);
+`svg-bbox browsers` shows what is detected.
+
 ---
 
 ## Quick Start
@@ -1332,8 +1342,8 @@ browsers have varying SVG support that may cause measurement discrepancies.
 | Bun (`require` or `import`)     | ✅ (full UMD)                                                                                                                                                        | ✅                                    |
 | Node.js (CJS or ESM)            | ❌ direct call throws actionable error — use Puppeteer injection (see [README Pattern C](README.md#pattern-c--bbox-computation-in-node-puppeteer-injection-pattern)) | ✅ pure-string helpers, no DOM needed |
 
-Node.js requires Node 24+ (for npm 11.5.1+ trusted publishing during the release
-pipeline; the runtime itself works on Node 20+ for FBF helpers).
+Node.js: `package.json` declares `"engines": { "node": ">=24.0.0" }`, so Node 24
+or later is the supported version for every entry point.
 
 ---
 

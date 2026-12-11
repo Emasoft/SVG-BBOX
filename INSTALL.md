@@ -172,12 +172,33 @@ rm test.svg
 
 ---
 
+## Browser
+
+The browser tools need a Chromium-family browser. They use, in this order: the
+path in `SVG_BBOX_BROWSER_PATH` or `PUPPETEER_EXECUTABLE_PATH`, the browser id
+in `SVG_BBOX_BROWSER`, Puppeteer's own Chrome, `CHROME_PATH`/`CHROME_BIN`, an
+installed Chrome, Chromium, Brave, Edge, Vivaldi, Opera or Arc, then
+Playwright's Chromium. See which one with:
+
+```bash
+bunx svg-bbox browsers
+```
+
+`--browser <id>` and `--browser-path <path>` choose the browser for one run.
+`--backend <id>` chooses how it is driven: `puppeteer` (default),
+`puppeteer-attach`, `cdp`, `cdp-attach`, `launcher`, `undetectable` (tested only
+against a mock of the Undetectable API) or `auto`. The attach backends need
+`--cdp-url` (or `SVG_BBOX_CDP_URL`); the other backends ignore it. Details:
+[README Browser Configuration](README.md#browser-configuration).
+
+---
+
 ## Troubleshooting
 
 ### First Run is Slow
 
-On first use, puppeteer downloads Chromium (~150MB). This is normal and only
-happens once.
+When no browser is found, the first run downloads Puppeteer's Chrome, unless
+`SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1`. It happens once.
 
 ### Permission Errors (Global Install)
 

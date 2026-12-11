@@ -111,7 +111,27 @@ Enhancement suggestions are welcome! Please:
 
 ## Development Setup
 
-See [DEVELOPING.md](DEVELOPING.md) for detailed development instructions.
+There is no separate DEVELOPING.md. Set up from a clone (Node.js >= 24, Bun):
+
+```bash
+git clone https://github.com/Emasoft/SVG-BBOX.git
+cd SVG-BBOX
+bun install
+```
+
+The `package.json` scripts used during development:
+
+| Script                     | Runs                             |
+| -------------------------- | -------------------------------- |
+| `bun run build`            | `node scripts/build-min.cjs`     |
+| `bun run test`             | `vitest run` (the full suite)    |
+| `bun run test:unit`        | `vitest run tests/unit`          |
+| `bun run test:integration` | `vitest run tests/integration`   |
+| `bun run lint`             | `eslint . && prettier --check .` |
+| `bun run typecheck`        | `tsc --noEmit`                   |
+| `bun run docs:audit`       | `node scripts/docs-audit.cjs`    |
+
+See [tests/README.md](tests/README.md) for the test layout.
 
 ## Build pipeline (CDN bundle)
 

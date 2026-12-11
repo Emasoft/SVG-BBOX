@@ -45,39 +45,62 @@ tests/
 
 ## Test Categories
 
-### Unit Tests (Vitest + Puppeteer)
+The file names below are the ones in this directory;
+`ls tests/unit tests/integration tests/e2e` shows the current set.
 
-Test core library functions in real browser context:
+### Unit Tests (Vitest)
 
-- **rasterization.test.js** - Canvas tainting, ROI handling, pixel scanning
-- **two-pass-aggressive.test.js** - Two-pass algorithm accuracy
-- **union-bbox.test.js** - Multiple element unions
-- **visible-and-full.test.js** - Clipped vs unclipped modes
-- **viewbox-expansion.test.js** - ViewBox padding calculations
+Library functions, CLI parsers and helpers:
+
+- **Library:** `two-pass-aggressive.test.js`, `outside-viewbox.test.js`,
+  `preserve-aspect-ratio.test.js`, `textpath-and-references.test.js`,
+  `edge-cases.test.js`, `fbf.test.js`
+- **Browser detection and backends:** `ensure-browser.test.js`,
+  `browser-backend.test.js`, `cdp-direct.test.js`,
+  `browser-orphan-helpers.test.js`, `browser-utils.test.js`,
+  `sbb-test-browser-fallback.test.js`, `sbb-test-newpage-leak.test.js`
+- **CLI parsing, help and security:** `cli-arg-parser.test.js`,
+  `sbb-compare-help.test.js`, `security-utils.test.js`
+- **Inkscape helpers and config:** `inkscape-jitter.test.js`,
+  `inkscape-running.test.js`, `playwright-config.test.js`
 
 Run: `just test-unit` or `pnpm run test:unit`
 
-### Integration Tests (Vitest + Puppeteer)
+### Integration Tests (Vitest)
 
-Test CLI tools with real SVG files:
+CLI tools run on real SVG files, one file per tool or concern, for example:
 
-- **test-svg-bbox.test.js** - Test harness CLI
-- **export-objects-list.test.js** - LIST mode (HTML generation, auto-IDs)
-- **export-objects-rename.test.js** - RENAME mode (ID updates, reference
-  updates)
-- **export-objects-extract.test.js** - EXTRACT mode (cut-outs, context)
-- **export-objects-export-all.test.js** - EXPORT-ALL mode (bulk export, groups)
-- **fix-viewbox.test.js** - ViewBox repair
-- **render-svg.test.js** - PNG rendering (modes, backgrounds, scaling)
+- **Per tool:** `sbb-getbbox.test.js`, `sbb-extract.test.js`,
+  `sbb-svg2png.test.js`, `sbb-svg2png-jpg-output.test.js`,
+  `sbb-svg2png-fbf.test.js`, `sbb-svg2png-scale-range.test.js`,
+  `sbb-fix-viewbox.test.js`, `sbb-fix-viewbox-units.test.js`,
+  `sbb-compare.test.js`, `sbb-compare-fbf.test.js`,
+  `sbb-compare-exit-codes.test.js`, `sbb-chrome-getbbox-options.test.js`,
+  `sbb-chrome-extract-options.test.js`, `sbb-test-options.test.js`
+- **Inkscape tools** (need Inkscape): `sbb-inkscape-extract.test.js`,
+  `sbb-inkscape-svg2png.test.js`, `sbb-inkscape-text2path.test.js`,
+  `inkscape-path-flag.test.js`
+- **Rendering and accuracy:** `rasterization-pipeline.test.js`,
+  `diff-score-accuracy.test.js`, `critical-regression.test.js`,
+  `viewbox-regeneration-accuracy.test.js`,
+  `reference-renderer-comparison.test.js`, `umd-href-and-margin-guards.test.js`
+- **Security and backends:** `security-flags.test.js`, `cli-security.test.js`,
+  `browser-backends.test.js`
+- **Packaging and HTML output:** `package-installation.test.js`,
+  `registry-installation.test.js`, `package-umd-export.test.js`,
+  `fbf-cross-runtime.test.js`, `in-process-cli.test.js`,
+  `html-preview-structure.test.js`, `html-preview-rendering.test.js`
 
 Run: `just test-integration` or `pnpm run test:integration`
 
 ### E2E Tests (Playwright)
 
-Test interactive HTML features:
+Files in `tests/e2e/` end in `.spec.js`:
 
-- **html-rename-ui.test.js** - Filters, validation, JSON export
-- **full-workflow.test.js** - Complete renaming workflow
+- **html-list-interactive.spec.js** - The `--list` HTML page (ID validation,
+  JSON export)
+- **setViewBoxOnObjects.spec.js** - `setViewBoxOnObjects()` in a page
+- **showTrueBBoxBorder.spec.js** - `showTrueBBoxBorder()` in a page
 
 Run: `just test-e2e` or `pnpm run test:e2e`
 
