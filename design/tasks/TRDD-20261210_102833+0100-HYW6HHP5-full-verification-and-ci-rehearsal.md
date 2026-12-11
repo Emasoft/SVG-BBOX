@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T09:16:00+0100
+updated: 2026-12-11T11:11:00+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -31,10 +31,10 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [x] Installed .git/hooks/pre-push audit step replaced with the bun audit step from scripts/hooks/pre-push
 - [ ] release.sh restores package.json and bun.lock when it fails after the version bump, shown by a run in a throwaway clone
 - [ ] release.sh bump, commit, tag and rollback paths exercised in a throwaway clone with no push to the real remote
-- [ ] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
+- [x] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
 - [x] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
 - [ ] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
-- [ ] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
+- [x] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
 - [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
 - [ ] Every item under release.sh faults is fixed, or recorded as accepted with the reason; faults 1, 3, 4, 5 and 7 fixed before publishing; item 12 rechecked against the tag order CLAUDE.md describes
 
@@ -63,6 +63,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - release.sh faults 5, 6 and 7 fixed in c04b05a (fault 5 checked on the first of the two npm checks with a free version, a published one and a dead registry; the second is syntax-checked only). Faults 1, 3 and 4 wait for the user: the guard that blocked them is git_safety_guard.py handle_checkout_discard, whose regex matched the existing restore line quoted inside the edit command, then refused because the repo has untracked files.
 - Correction: fault 6 was NOT fixed by c04b05a, five log_debug calls remained. Fixed in 66e2ccc; a search of release.sh for log_debug now finds nothing. Also since then: the second npm check (in main) was run alone with stubs for a free version, a published one and a dead registry, and the summary lines with tests on and off. Still never run inside a real release.
 - Before publishing, in the throwaway clone: run both npm checks against a dead registry inside a real release run (so far only as cut-out blocks, the first with a stubbed portable_timeout), and run update_changelog with a git-cliff stub that exits 1 (fault 15; the three warnings on that path were never executed).
+- Small fixes landed (report reports_dev/svg-bbox-plan/small-fixes-report.md). Build passes, minified file unchanged. Box 8: the backend line is done, the flag-versus-docs check is not. Box 10: confirm in the full run that no new *_diff.png appears; sbb-compare also still writes comparison HTML into the working directory by default. With ENABLE_VIEWBOX_ACCURACY_TEST=1 two viewbox tests fail (sbb-compare exits 1, images differ), believed older than this change, not proven.
 
 ## release.sh faults
 
