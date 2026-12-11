@@ -206,6 +206,14 @@ describe.skipIf(!found || process.platform === 'win32')('browser backends', () =
     }
   }, 60000);
 
+  it('rejects a typed --cdp-url with a backend that launches its own browser', async () => {
+    for (const extra of [[], ['--backend', 'cdp'], ['--backend', 'auto']]) {
+      await expect(
+        cli('sbb-getbbox', ['a.svg', '--cdp-url', 'http://127.0.0.1:9222', ...extra])
+      ).rejects.toThrow(/--cdp-url needs an attach backend.*puppeteer-attach.*cdp-attach/);
+    }
+  }, 60000);
+
   it('rejects an unknown backend id', async () => {
     await expect(cli('sbb-svg2png', ['a.svg', 'x.png', '--backend', 'selenium'])).rejects.toThrow(
       /Unknown backend "selenium"/

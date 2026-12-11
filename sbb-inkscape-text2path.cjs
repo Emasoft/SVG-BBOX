@@ -33,7 +33,8 @@ const {
   printError,
   printInfo,
   printWarning,
-  printBanner
+  printBanner,
+  isMissingFlagValue
 } = require('./lib/cli-utils.cjs');
 
 // Unified help-screen formatter — single source of truth for the
@@ -404,6 +405,10 @@ function parseArgs(argv) {
     } else if (arg === '--version' || arg === '-v') {
       printVersion('sbb-inkscape-text2path');
       process.exit(0);
+    } else if ((arg === '--batch' || arg === '--fbf-frame') && isMissingFlagValue(argv[i + 1])) {
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--batch --json used to read a batch file named "--json").
+      throw new ValidationError(`Missing value for flag: ${arg}`);
     } else if (arg === '--batch' && i + 1 < argv.length) {
       // WHY: Use ?? null to convert undefined to null for type safety
       args.batch = argv[++i] ?? null;

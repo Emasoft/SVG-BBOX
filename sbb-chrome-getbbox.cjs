@@ -31,7 +31,8 @@ const {
   printError,
   printInfo,
   runCLI,
-  writeJSONOutput
+  writeJSONOutput,
+  isMissingFlagValue
 } = require('./lib/cli-utils.cjs');
 
 // Unified help-screen formatter — single source of truth for the
@@ -555,6 +556,13 @@ function parseArgs(argv) {
         }
       }
 
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--allow-paths --quiet used to lose --quiet). --flag=value still takes anything.
+      const takesValue = ['margin', 'json', 'allow-paths', 'fbf-frame'].includes(name);
+      if (takesValue && val === undefined && isMissingFlagValue(args[i + 1])) {
+        printError(`Missing value for flag: ${key}`);
+        process.exit(1);
+      }
       switch (name) {
         case 'margin':
           options.margin = parseFloat(next);

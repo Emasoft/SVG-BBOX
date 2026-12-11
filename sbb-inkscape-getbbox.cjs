@@ -20,7 +20,13 @@ const { getVersion } = require('./version.cjs');
 // WHY: writeJSONOutput centralizes JSON output handling (DRY principle)
 // DO NOT: Implement custom saveJSON - use writeJSONOutput instead
 // NOTE: printSuccess removed - writeJSONOutput handles success feedback internally
-const { runCLI, printError, printBanner, writeJSONOutput } = require('./lib/cli-utils.cjs');
+const {
+  runCLI,
+  printError,
+  printBanner,
+  writeJSONOutput,
+  isMissingFlagValue
+} = require('./lib/cli-utils.cjs');
 const { validateFilePath, VALID_ID_PATTERN } = require('./lib/security-utils.cjs');
 
 // FBF.SVG (Frame-By-Frame SVG, https://github.com/Emasoft/svg2fbf) helper.
@@ -538,6 +544,13 @@ function parseArgs(argv) {
         }
       }
 
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--json --bogus used to hide --bogus). --flag=value still takes anything.
+      const takesValue = ['json', 'inkscape-path', 'fbf-frame'].includes(name);
+      if (takesValue && val === undefined && isMissingFlagValue(args[i + 1])) {
+        printError(`Missing value for flag: ${key}`);
+        process.exit(1);
+      }
       switch (name) {
         case 'json':
           options.json = next ?? null;

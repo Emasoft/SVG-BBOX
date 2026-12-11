@@ -4,7 +4,7 @@
  * injected and the Undetectable app is a mock HTTP server on loopback.
  */
 
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import http from 'http';
 import { createRequire } from 'module';
 
@@ -50,6 +50,7 @@ describe('consumeBackendFlags', () => {
     const env = {};
     const rest = backend.consumeBackendFlags(
       [
+        '--backend=cdp-attach',
         '--cdp-url=http://127.0.0.1:9333',
         '--cdp-allow-remote',
         '--undetectable-profile',
@@ -62,9 +63,12 @@ describe('consumeBackendFlags', () => {
       env
     );
     expect(rest).toEqual(['in.svg']);
+    // WHY (TRDD-UD8U4WOC decision 1): the typed flags are recorded apart from env.
+    expect(backend.typedFlags(env)).toEqual({ allowRemote: true, cdpUrl: true });
     expect(env).toEqual({
+      SVG_BBOX_BACKEND: 'cdp-attach',
       SVG_BBOX_CDP_URL: 'http://127.0.0.1:9333',
-      SVG_BBOX_CDP_ALLOW_REMOTE: '1',
+      // --cdp-allow-remote sets no variable: only the typed flag allows a remote host.
       SVG_BBOX_UNDETECTABLE_PROFILE: 'abc',
       SVG_BBOX_UNDETECTABLE_KEEP_OPEN: '1',
       SVG_BBOX_BROWSER_PATH: '/x/browser'
@@ -85,6 +89,134 @@ describe('consumeBackendFlags', () => {
   it('throws when a value flag has no value', () => {
     expect(() => backend.consumeBackendFlags(['--cdp-url'], {})).toThrow(/--cdp-url/);
     expect(() => backend.consumeBackendFlags(['--backend', '--quiet'], {})).toThrow(/--backend/);
+  });
+});
+
+describe('remote hosts need the typed --cdp-allow-remote (TRDD-UD8U4WOC decision 1)', () => {
+  // WHY 0.0.0.0:1: not loopback by name, but a connect to it fails at once, so a
+  // red run cannot hang on a blackholed address.
+  const REMOTE = 'http://0.0.0.0:1';
+
+  it('records the typed flag and forgets it on the next call', () => {
+    const env = {};
+    backend.consumeBackendFlags(['--cdp-allow-remote'], env);
+    expect(backend.typedFlags(env).allowRemote).toBe(true);
+    expect(env).toEqual({});
+    backend.consumeBackendFlags(['a.svg'], env);
+    expect(backend.typedFlags(env).allowRemote).toBe(false);
+  });
+
+  it('ignores SVG_BBOX_CDP_ALLOW_REMOTE from the environment', () => {
+    const env = { SVG_BBOX_CDP_ALLOW_REMOTE: '1' };
+    backend.consumeBackendFlags(['a.svg'], env);
+    expect(backend.typedFlags(env).allowRemote).toBe(false);
+  });
+
+  // WHY: the host check must run before any network call.
+  it.each(['cdp-attach', 'puppeteer-attach'])(
+    '%s refuses a remote --cdp-url when only the env var allows it',
+    async (id) => {
+      const env = { SVG_BBOX_CDP_ALLOW_REMOTE: '1', SVG_BBOX_CDP_URL: REMOTE };
+      await expect(backend.openBackend(id, { args: [], env })).rejects.toThrow(
+        /non-loopback.*--cdp-allow-remote/
+      );
+    }
+  );
+
+  // The positive half: the typed flag must still reach the attach, so it fails on
+  // the connect (nothing listens on port 1), not on the host check.
+  it.each(['cdp-attach', 'puppeteer-attach'])(
+    '%s lets a remote --cdp-url through with the typed --cdp-allow-remote',
+    async (id) => {
+      const env = {};
+      backend.consumeBackendFlags(
+        ['--backend', id, '--cdp-url', REMOTE, '--cdp-allow-remote'],
+        env
+      );
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const error = await backend.openBackend(id, { args: [], env }).catch((e) => e);
+        expect(error).toBeInstanceOf(Error);
+        expect(error.message).not.toMatch(/non-loopback/);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('0.0.0.0'));
+      } finally {
+        warn.mockRestore();
+      }
+    }
+  );
+
+  it('undetectable refuses a remote API address when only the env var allows it', async () => {
+    const env = {
+      SVG_BBOX_CDP_ALLOW_REMOTE: '1',
+      SVG_BBOX_UNDETECTABLE_PROFILE: 'p1',
+      SVG_BBOX_UNDETECTABLE_URL: REMOTE
+    };
+    await expect(backend.openBackend('undetectable', { args: [], env })).rejects.toThrow(
+      /non-loopback.*--cdp-allow-remote/
+    );
+  });
+});
+
+describe('typed --cdp-url needs an attach backend (TRDD-UD8U4WOC decision 2)', () => {
+  const URL_ARGS = ['a.svg', '--cdp-url', 'http://127.0.0.1:9222'];
+
+  it.each([
+    [[]],
+    [['--backend', 'puppeteer']],
+    [['--backend', 'cdp']],
+    [['--backend', 'launcher']],
+    [['--backend', 'undetectable']],
+    [['--backend', 'auto']]
+  ])('is an error with a launching backend: %j', (extra) => {
+    expect(() => backend.consumeBackendFlags([...URL_ARGS, ...extra], {})).toThrow(
+      /--cdp-url.*puppeteer-attach.*cdp-attach/s
+    );
+  });
+
+  it('is an error when SVG_BBOX_BACKEND names a launching backend, auto included', () => {
+    for (const id of ['cdp', 'auto']) {
+      expect(() => backend.consumeBackendFlags(URL_ARGS, { SVG_BBOX_BACKEND: id })).toThrow(
+        /--cdp-url/
+      );
+    }
+  });
+
+  it('is accepted with an attach backend from the flag or the env', () => {
+    expect(backend.consumeBackendFlags([...URL_ARGS, '--backend', 'cdp-attach'], {})).toEqual([
+      'a.svg'
+    ]);
+    expect(backend.consumeBackendFlags(URL_ARGS, { SVG_BBOX_BACKEND: 'puppeteer-attach' })).toEqual(
+      ['a.svg']
+    );
+  });
+
+  it('leaves SVG_BBOX_CDP_URL from the environment alone with a launching backend', () => {
+    const env = { SVG_BBOX_CDP_URL: 'http://127.0.0.1:9222', SVG_BBOX_BACKEND: 'auto' };
+    expect(backend.consumeBackendFlags(['a.svg', '--backend', 'cdp'], env)).toEqual(['a.svg']);
+    expect(backend.typedFlags(env).cdpUrl).toBe(false);
+  });
+});
+
+describe('launchOrConnect with SBB_BROWSER_WS (TRDD-UD8U4WOC)', () => {
+  const { launchOrConnect } = require('../../lib/puppeteer-utils.cjs');
+
+  afterEach(() => {
+    backend.consumeBackendFlags([], process.env);
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses a non-loopback SBB_BROWSER_WS when only the env var allows it', async () => {
+    vi.stubEnv('SVG_BBOX_BACKEND', '');
+    vi.stubEnv('SBB_BROWSER_WS', 'ws://0.0.0.0:1/devtools/browser/x');
+    vi.stubEnv('SVG_BBOX_CDP_ALLOW_REMOTE', '1');
+    await expect(launchOrConnect()).rejects.toThrow(/non-loopback.*--cdp-allow-remote/);
+  });
+
+  it('attaches to a typed --cdp-url instead of SBB_BROWSER_WS', async () => {
+    vi.stubEnv('SVG_BBOX_BACKEND', '');
+    vi.stubEnv('SBB_BROWSER_WS', 'ws://127.0.0.1:1/devtools/browser/x');
+    backend.consumeBackendFlags(['--cdp-url', 'http://0.0.0.0:1'], process.env);
+    await expect(launchOrConnect()).rejects.toThrow(/non-loopback.*--cdp-allow-remote/);
   });
 });
 

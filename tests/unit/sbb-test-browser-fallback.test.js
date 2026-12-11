@@ -7,12 +7,13 @@
  * injected through launchBrowserWithFallback's deps argument.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
 const { _internals } = require('../../sbb-test.cjs');
+const { consumeBackendFlags } = require('../../lib/browser-backend.cjs');
 
 const A = { path: '/browsers/a', source: 'system', id: 'chrome', label: 'Google Chrome' };
 const B = { path: '/browsers/b', source: 'system', id: 'brave', label: 'Brave' };
@@ -131,6 +132,30 @@ describe('sbb-test launchBrowserWithFallback', () => {
       })
     ).rejects.toThrow(/SVG_BBOX_BROWSER_PATH=\/browsers\/b[\s\S]*first launch failed \(stub\)/);
     expect(launched).toEqual([]);
+  });
+
+  it('never falls back when a typed --cdp-url attach fails under SBB_BROWSER_WS', async () => {
+    // WHY (TRDD-UD8U4WOC): with SBB_BROWSER_WS set the backend resolves as
+    // "legacy", but launchOrConnect attaches to the typed --cdp-url; a local
+    // launch would silently replace the browser the user asked for.
+    vi.stubEnv('SVG_BBOX_BACKEND', '');
+    vi.stubEnv('SBB_BROWSER_WS', 'ws://127.0.0.1:1/devtools/browser/x');
+    consumeBackendFlags(['--cdp-url', 'http://127.0.0.1:1'], process.env);
+    try {
+      const { launch, launched } = makeLaunch();
+      await expect(
+        _internals.launchBrowserWithFallback([], {
+          launchOrConnect: failingConnect,
+          findBrowser: () => A,
+          listBrowsers: () => [A, B],
+          launch
+        })
+      ).rejects.toThrow(/--cdp-url/);
+      expect(launched).toEqual([]);
+    } finally {
+      consumeBackendFlags([], process.env);
+      vi.unstubAllEnvs();
+    }
   });
 
   it('keeps the fallback for an auto-detected pick (CHROME_BIN is not a user choice)', async () => {

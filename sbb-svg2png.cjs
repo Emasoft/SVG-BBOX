@@ -126,7 +126,8 @@ const {
   printError: _printError,
   printInfo,
   printWarning,
-  printBanner
+  printBanner,
+  isMissingFlagValue
 } = require('./lib/cli-utils.cjs');
 
 // Unified help-screen formatter — single source of truth for the
@@ -688,6 +689,24 @@ function parseArgs(argv) {
         }
       }
 
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--margin --quiet used to lose --quiet). --flag=value still takes anything.
+      const takesValue = [
+        'mode',
+        'element-id',
+        'scale',
+        'width',
+        'height',
+        'background',
+        'margin',
+        'batch',
+        'allow-paths',
+        'fbf-frame'
+      ].includes(name);
+      if (takesValue && val === undefined && isMissingFlagValue(args[i + 1])) {
+        console.error(`Error: Missing value for flag: ${key}`);
+        process.exit(1);
+      }
       switch (name) {
         case 'mode':
           options.mode = (next || 'visible').toLowerCase();

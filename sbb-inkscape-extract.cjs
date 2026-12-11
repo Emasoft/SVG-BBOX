@@ -26,7 +26,13 @@ const {
   SVGBBoxError
 } = require('./lib/security-utils.cjs');
 
-const { runCLI, printSuccess, printInfo, printBanner } = require('./lib/cli-utils.cjs');
+const {
+  runCLI,
+  printSuccess,
+  printInfo,
+  printBanner,
+  isMissingFlagValue
+} = require('./lib/cli-utils.cjs');
 
 // FBF.SVG (Frame-By-Frame SVG, https://github.com/Emasoft/svg2fbf) helper.
 // WHY: --fbf-frame N pins PROSKENION to one frame BEFORE Inkscape sees the
@@ -248,6 +254,14 @@ function parseArgs(argv) {
     } else if (arg === '--version' || arg === '-v') {
       printVersion('sbb-inkscape-extract');
       process.exit(0);
+    } else if (
+      ['--batch', '--id', '--output', '--margin', '--fbf-frame'].includes(arg) &&
+      isMissingFlagValue(argv[i + 1])
+    ) {
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--batch --id used to read a batch file named "--id").
+      console.error(`Error: Missing value for flag: ${arg}`);
+      process.exit(2);
     } else if (arg === '--batch' && i + 1 < argv.length) {
       args.batch = argv[++i] ?? null;
     } else if (arg === '--id' && i + 1 < argv.length) {

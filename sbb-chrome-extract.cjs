@@ -79,7 +79,14 @@ const { PROTOCOL_TIMEOUT_MS } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
 const { consumeBackendFlags } = require('./lib/browser-backend.cjs');
-const { printError, printSuccess, printInfo, printBanner, runCLI } = require('./lib/cli-utils.cjs');
+const {
+  printError,
+  printSuccess,
+  printInfo,
+  printBanner,
+  runCLI,
+  isMissingFlagValue
+} = require('./lib/cli-utils.cjs');
 // SECURITY: Import security utilities
 const {
   SHELL_METACHARACTERS,
@@ -768,6 +775,25 @@ function parseArgs(argv) {
         }
       }
 
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--id --output used to lose --output). --flag=value still takes anything.
+      const takesValue = [
+        'batch',
+        'id',
+        'output',
+        'png',
+        'margin',
+        'scale',
+        'width',
+        'height',
+        'allow-paths',
+        'background',
+        'fbf-frame'
+      ].includes(name);
+      if (takesValue && val === undefined && isMissingFlagValue(args[i + 1])) {
+        printError(`Missing value for flag: ${key}`);
+        process.exit(1);
+      }
       switch (name) {
         case 'batch':
           options.batch = next || null;

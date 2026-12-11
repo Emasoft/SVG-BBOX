@@ -133,6 +133,7 @@ const {
 } = require('./config/timeouts.cjs');
 // WHY launchOrConnect/safeShutdown: see lib/puppeteer-utils.cjs.
 const { launchOrConnect, safeShutdown } = require('./lib/puppeteer-utils.cjs');
+const { typedFlags } = require('./lib/browser-backend.cjs');
 
 const execFilePromise = promisify(execFile);
 
@@ -2532,7 +2533,18 @@ async function regenerateViewBox(svgPath) {
 
   try {
     // WHY getTimeoutMs(): Use configurable timeout from --timeout flag
-    await execFilePromise('node', [fixViewboxScript, svgPath, outputPath, '--force'], {
+    const childArgs = [fixViewboxScript, svgPath, outputPath, '--force'];
+    // WHY: --cdp-allow-remote is never handed down through the environment
+    // (TRDD-UD8U4WOC), so a child attaching to the same remote browser needs it typed.
+    // Likewise a typed --cdp-url: inherited only as SVG_BBOX_CDP_URL, it would lose to
+    // SBB_BROWSER_WS in the child and attach to a different browser.
+    if (typedFlags().cdpUrl && process.env.SVG_BBOX_CDP_URL) {
+      childArgs.push('--cdp-url', process.env.SVG_BBOX_CDP_URL);
+    }
+    if (typedFlags().allowRemote) {
+      childArgs.push('--cdp-allow-remote');
+    }
+    await execFilePromise('node', childArgs, {
       timeout: getTimeoutMs()
     });
     return outputPath;

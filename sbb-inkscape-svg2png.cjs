@@ -36,7 +36,14 @@ const {
   ValidationError
 } = require('./lib/security-utils.cjs');
 
-const { runCLI, printSuccess, printError, printInfo, printBanner } = require('./lib/cli-utils.cjs');
+const {
+  runCLI,
+  printSuccess,
+  printError,
+  printInfo,
+  printBanner,
+  isMissingFlagValue
+} = require('./lib/cli-utils.cjs');
 const helpFormatter = require('./lib/help-formatter.cjs');
 
 // FBF.SVG (Frame-By-Frame SVG, https://github.com/Emasoft/svg2fbf) helper.
@@ -439,6 +446,29 @@ function parseArgs(argv) {
     } else if (arg === '--version' || arg === '-v') {
       printVersion('sbb-inkscape-svg2png');
       process.exit(0);
+    } else if (
+      [
+        '--output',
+        '--width',
+        '--height',
+        '--dpi',
+        '--margin',
+        '--id',
+        '--color-mode',
+        '--compression',
+        '--antialias',
+        '--background',
+        '--background-opacity',
+        '--convert-dpi',
+        '--batch',
+        '--fbf-frame'
+      ].includes(String(arg)) &&
+      isMissingFlagValue(argv[i + 1])
+    ) {
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--batch --delete-png-after used to lose --delete-png-after).
+      console.error(`Error: Missing value for flag: ${arg}`);
+      process.exit(2);
     } else if (arg === '--output' && i + 1 < argv.length) {
       args.output = getNextArg();
     } else if (arg === '--width' && i + 1 < argv.length) {

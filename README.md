@@ -568,13 +568,14 @@ unknown id is an error that lists the valid ids.
 | `undetectable`     | Starts a profile of the Undetectable app through its local API and attaches to it. **Tested only against a mock of that API, never against the real app.** |
 | `auto`             | `puppeteer` when a browser is installed; otherwise `cdp-attach` to `http://127.0.0.1:9222` if a browser answers there within 1 s; otherwise `puppeteer`.   |
 
-Backend flags (each also has the environment variable shown):
+Backend flags (each but `--cdp-allow-remote` also has the environment variable
+shown):
 
 | Flag                          | Variable                            | Meaning                                                                                                      |
 | ----------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `--backend <id>`              | `SVG_BBOX_BACKEND`                  | The backend, from the table above.                                                                           |
-| `--cdp-url <url>`             | `SVG_BBOX_CDP_URL`                  | The running browser for `puppeteer-attach` and `cdp-attach`: `http://127.0.0.1:9222` or a `ws://` URL.       |
-| `--cdp-allow-remote`          | `SVG_BBOX_CDP_ALLOW_REMOTE=1`       | Allow a host other than this machine (a warning is printed: whoever reaches that port controls the browser). |
+| `--cdp-url <url>`             | `SVG_BBOX_CDP_URL`                  | Browser for `puppeteer-attach` and `cdp-attach` (`http://127.0.0.1:9222` or `ws://`); an error with others.  |
+| `--cdp-allow-remote`          | (none)                              | Allow a host other than this machine (with a warning). Only the typed flag counts, not an env variable.      |
 | `--undetectable-profile <id>` | `SVG_BBOX_UNDETECTABLE_PROFILE`     | Profile to start (letters, digits, `-`, `_`). Required for `undetectable`.                                   |
 | `--undetectable-keep-open`    | `SVG_BBOX_UNDETECTABLE_KEEP_OPEN=1` | Leave the profile running when the run ends (default: it is stopped).                                        |
 | (none)                        | `SVG_BBOX_UNDETECTABLE_URL`         | Address of the Undetectable local API (default `http://127.0.0.1:25325`).                                    |
@@ -582,12 +583,15 @@ Backend flags (each also has the environment variable shown):
 
 Limits of the current code:
 
-- `--cdp-url` is used only by `puppeteer-attach` and `cdp-attach`. The
-  `puppeteer`, `cdp`, `launcher` and `undetectable` backends ignore it without a
-  warning, and `auto` always probes `http://127.0.0.1:9222`.
-- The attach backends and the Undetectable API URL refuse a host other than this
-  machine unless `--cdp-allow-remote` (or `SVG_BBOX_CDP_ALLOW_REMOTE=1`) is
-  given.
+- `--cdp-url` is used only by `puppeteer-attach` and `cdp-attach`. Typed with
+  `puppeteer` (the default), `cdp`, `launcher`, `undetectable` or `auto`, it is
+  an error, because those backends start their own browser (`auto` always probes
+  `http://127.0.0.1:9222`). `SVG_BBOX_CDP_URL` set in the environment is ignored
+  by them without an error.
+- The attach backends, `SBB_BROWSER_WS` and the Undetectable API URL refuse a
+  host other than this machine unless `--cdp-allow-remote` is typed on the
+  command line. `SVG_BBOX_CDP_ALLOW_REMOTE` in the environment is ignored: a
+  variable left in a shell profile must not hand a remote host a browser.
 - The browser to attach to must have been started with
   `--remote-debugging-port`; Chrome 136 and later also need a non-default
   `--user-data-dir` for that.

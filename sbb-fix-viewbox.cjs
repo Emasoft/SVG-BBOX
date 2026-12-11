@@ -69,7 +69,8 @@ const {
   printSuccess,
   printError,
   printInfo,
-  printWarning
+  printWarning,
+  isMissingFlagValue
 } = require('./lib/cli-utils.cjs');
 const helpFormatter = require('./lib/help-formatter.cjs');
 
@@ -290,6 +291,10 @@ function parseArgs(argv) {
     } else if (arg === '--verbose') {
       // WHY: Verbose mode for debugging - shows detailed progress information
       verbose = true;
+    } else if ((arg === '--batch' || arg === '--fbf-frame') && isMissingFlagValue(args[i + 1])) {
+      // WHY (TRDD-KQNXEFDV): a value flag must not take the next flag as its value
+      // (--batch --quiet used to read a batch file named "--quiet").
+      throw new ValidationError(`Missing value for flag: ${arg}`);
     } else if (arg === '--batch' && i + 1 < args.length) {
       // WHY: args[++i] is string | undefined, convert to string | null for return type consistency
       batch = args[++i] ?? null;

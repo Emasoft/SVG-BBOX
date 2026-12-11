@@ -188,8 +188,10 @@ bunx svg-bbox browsers
 `--backend <id>` chooses how it is driven: `puppeteer` (default),
 `puppeteer-attach`, `cdp`, `cdp-attach`, `launcher`, `undetectable` (tested only
 against a mock of the Undetectable API) or `auto`. The attach backends need
-`--cdp-url` (or `SVG_BBOX_CDP_URL`); the other backends ignore it. Details:
-[README Browser Configuration](README.md#browser-configuration).
+`--cdp-url` (or `SVG_BBOX_CDP_URL`); a typed `--cdp-url` with any other backend
+is an error, the variable is ignored there. A host other than this machine needs
+the typed `--cdp-allow-remote` (an environment variable does not allow it).
+Details: [README Browser Configuration](README.md#browser-configuration).
 
 ---
 

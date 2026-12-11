@@ -56,7 +56,7 @@ const {
   safeShutdown,
   reapBrowserGroupOnExit
 } = require('./lib/puppeteer-utils.cjs');
-const { consumeBackendFlags, resolveBackend } = require('./lib/browser-backend.cjs');
+const { consumeBackendFlags, resolveBackend, typedFlags } = require('./lib/browser-backend.cjs');
 // WHY the one finder: launch fallbacks walk the same browser list as every
 // other svg-bbox tool (TRDD-60I023AM).
 const { findBrowser, listBrowsers } = require('./lib/ensure-browser.cjs');
@@ -163,6 +163,11 @@ async function launchBrowserWithFallback(errorLogMessages, deps = {}) {
   // "auto" may have resolved to Puppeteer, so it keeps the fallback.
   if (source === 'explicit' && backend !== 'puppeteer' && backend !== 'auto') {
     throw new Error(`The "${backend}" backend you chose failed to start: ${firstError}`);
+  }
+  // A typed --cdp-url is an explicit attach target even when SBB_BROWSER_WS made
+  // the backend "legacy" (launchOrConnect attaches to it, TRDD-UD8U4WOC).
+  if (typedFlags().cdpUrl) {
+    throw new Error(`Could not attach to the browser at --cdp-url: ${firstError}`);
   }
 
   // Fallback: every other browser the finder lists.
