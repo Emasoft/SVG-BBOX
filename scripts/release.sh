@@ -6144,14 +6144,14 @@ update_changelog() {
         # Verify the file was actually written and has content
         if [ ! -f "CHANGELOG.md" ]; then
             log_error "git-cliff succeeded but CHANGELOG.md was not created"
-            log_debug "git-cliff output: $CLIFF_OUTPUT"
+            log_warning "git-cliff output: $CLIFF_OUTPUT"
             return 0  # Non-fatal
         fi
 
         # Check file is not empty (should have at least header)
         if [ ! -s "CHANGELOG.md" ]; then
             log_error "git-cliff created empty CHANGELOG.md"
-            log_debug "git-cliff output: $CLIFF_OUTPUT"
+            log_warning "git-cliff output: $CLIFF_OUTPUT"
             return 0  # Non-fatal
         fi
 
@@ -6175,9 +6175,9 @@ update_changelog() {
         # git-cliff failed - show the error for debugging
         log_warning "git-cliff failed (exit code: $CLIFF_EXIT_CODE)"
         if [ -n "$CLIFF_OUTPUT" ]; then
-            log_debug "git-cliff output:"
+            log_warning "git-cliff output:"
             echo "$CLIFF_OUTPUT" | head -10 | while read -r line; do
-                log_debug "  $line"
+                log_warning "  $line"
             done
         fi
 
@@ -6193,7 +6193,7 @@ update_changelog() {
 
         log_warning "Could not update changelog - continuing anyway"
         if [ -n "$CLIFF_OUTPUT" ]; then
-            log_debug "Fallback git-cliff output: $CLIFF_OUTPUT"
+            log_warning "Fallback git-cliff output: $CLIFF_OUTPUT"
         fi
         return 0  # Non-fatal
     fi
