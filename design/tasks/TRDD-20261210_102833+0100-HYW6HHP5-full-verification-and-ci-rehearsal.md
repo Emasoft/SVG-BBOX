@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T14:52:19+0100
+updated: 2026-12-11T15:04:38+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -57,6 +57,7 @@ Open before committing the viewbox fix: (1) existing tests in sbb-getbbox.test.j
 Viewbox fix committed in 01f3d59 (report reports_dev/svg-bbox-plan/viewbox-fix-report.md: new test 4 of 4, fix-viewbox 24, units 8, getbbox 24, typecheck passes). Follow-up in progress: old tests go back to >= (strict checks depend on one machine's antialiasing), a repeat-run test on the alignment_table asset, --no-html in the accuracy compare. Still open: accuracy case original versus duplicate fails, cause unknown, compare on a quiet tree and against 1.3.1; README rounding notes (add that a kept edge must be on the 0.5 grid) wait for the sbb-compare worker; after it ends, confirm a valid --fbf-frame still compares, and fix sbb-getbbox, which still reads 7,23 as frame 7.
 sbb-compare fixes committed in 0d2d095 (breaking: --batch exit 2 on a failed pair; report reports_dev/svg-bbox-plan/compare-fixes-investigation.md, its listed test files, lint and typecheck pass by that report). Being fixed now: a valid sbb-compare frame pin exits 2 in the default text output (present before this session), and sbb-getbbox --fbf-frame takes 7,23 as 7 and 0 as no pin. Left open: sbb-fix-viewbox --batch exits 0 when files fail (now documented in README).
 From reviews: (1) correction, the frame-pin failure is known present at 9d4168f only; whether v1.3.1 has it is not checked. (2) Also open: sbb-getbbox silently ignores --fbf-frame and --sprite with --dir and --list. (3) Planned: sbb-fix-viewbox --batch exits non-zero when a file fails, with the README sentence updated. (4) After both workers end: run sbb-getbbox and viewbox-rounding-coverage tests on the settled tree; check the README claims that --quiet works around the pin bug and that getbbox --json without a value auto-names a file.
+caafcfb was committed on the worker report, while sbb-getbbox.cjs was still being edited by another worker: rerun sbb-getbbox and viewbox-rounding-coverage tests after it ends. The three older tests with >= no longer detect the old clipping. --no-html does not stop sbb-compare writing the comparison HTML into the working directory, so do not tick the no-leftover-files box on that assumption.
 
 ## Open items
 
