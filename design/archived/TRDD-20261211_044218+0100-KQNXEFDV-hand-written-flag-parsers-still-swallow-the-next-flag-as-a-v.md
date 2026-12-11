@@ -1,10 +1,10 @@
 ---
 trdd-id: KQNXEFDV
 title: Hand-written flag parsers still swallow the next flag as a value
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-11T04:42:18+0100
-updated: 2026-12-11T04:42:46+0100
+updated: 2026-12-11T06:13:03+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -26,8 +26,13 @@ TRDD-PWF4BUK9 fixed only the shared parsers in lib/cli-utils.cjs. Tools with the
 
 ## Acceptance
 
-- [ ] Every hand-written parser rejects a value flag followed by another flag, with a test
+- [x] Every hand-written parser rejects a value flag followed by another flag, with a test
 
 ## Approval log
 
 - 2026-12-11T04:42:18+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T06:13:03+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
+
+## Result
+
+Fixed in f9a94c4, test tests/unit/hand-written-flag-values.test.js (23 cases).

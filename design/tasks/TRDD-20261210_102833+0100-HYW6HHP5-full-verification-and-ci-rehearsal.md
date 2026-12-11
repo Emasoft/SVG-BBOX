@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T06:02:25+0100
+updated: 2026-12-11T06:12:59+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -57,6 +57,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - Shell side of that search is done: scripts/release.sh, both tracked hooks and the installed pre-push hook have no hit.
 - 2026-12-11 release exercise (reports_dev/svg-bbox-plan/release-exercise-report.md): the restore fix is NOT applied. git_safety_guard blocked the worker's edit of scripts/release.sh; it was not reworded or retried and no one else may redo it without the user's decision. Runs (b) and (c) used the unfixed script with tests disabled by config; the tag push was not exercised. 14 release.sh problems are listed in the report, among them npm not-published checks that pass when the registry is unreachable, and a summary line claiming tests passed when they were skipped. Global core.hooksPath means .git/hooks/pre-push never runs on this machine, so the full suite before a push must be run by hand.
 - --minimum-release-age=0 proven 2026-12-11 with a bunfig gate of 63072000 s in /tmp: bun add svg-bbox@1.3.1 failed without the flag (published within minimum release age) and installed with it.
+- Left by f9a94c4: no test reaches the sbb-compare to sbb-fix-viewbox child that now receives the typed CDP flags. lib/chrome-pool.cjs createBrowser still connects to SBB_BROWSER_WS without a host check; no module loads it, so delete it or guard it.
 
 ## release.sh faults
 

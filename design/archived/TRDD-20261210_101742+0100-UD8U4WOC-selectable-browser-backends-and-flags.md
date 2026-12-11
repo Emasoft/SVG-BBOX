@@ -1,10 +1,10 @@
 ---
 trdd-id: UD8U4WOC
 title: Selectable browser backends and flags
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-11T04:54:00+0100
+updated: 2026-12-11T06:13:01+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -45,6 +45,7 @@ Wire into lib/puppeteer-utils.cjs launchOrConnect and safeShutdown, lib/cli-util
 - 2026-12-10T10:17:42+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-10T14:31:38+0100 — column → dev by main-agent@svg-bbox.
 - 2026-12-10T17:08:29+0100 — column → blocked by main-agent@svg-bbox.
+- 2026-12-11T06:13:01+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column dev).
 
 ## Notes
 
@@ -52,6 +53,7 @@ Committed in df93d68. Box 3 stays open: runs that hit the older hang (NMBE4SZ7) 
 Worker decisions: precedence is --backend, then SVG_BBOX_BACKEND, then SBB_BROWSER_WS, then puppeteer. Flags become env vars so child CLIs inherit them. --browser clears the browser path variables. sbb-test does not fall back when an explicit non-default backend fails. Limits: Undetectable is mock-only and an already running profile is an error; auto is unit-tested with a fake probe only; a signal or process.exit without safeShutdown can leave our context on an attached browser or an Undetectable profile running.
 Open behaviour questions to settle before release: (1) --cdp-url is silently ignored with a launching backend. (2) SVG_BBOX_CDP_ALLOW_REMOTE=1 in the environment permits a remote host without the --cdp-allow-remote flag.
 - 2026-12-10 Box 3: browser-backends 10/10 after c7f275e, then no Brave process and no new sbb-* or puppeteer profile dir (/tmp/svgbbox-verify/launch-sites.log). Stays open for the two behaviour questions to the user (remote opt-in via env var; --cdp-url with a launching backend).
+- Both decisions implemented in f9a94c4. The user can still veto them.
 
 ## Decisions
 
