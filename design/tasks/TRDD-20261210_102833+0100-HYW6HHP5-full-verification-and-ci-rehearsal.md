@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T23:49:27+0100
+updated: 2026-12-11T23:52:49+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -66,6 +66,7 @@ Review: the README note must also warn that a shorter SVG_BBOX_FONT_TIMEOUT_MS c
 - 2026-12-11 After d9f478d the six other test files that run sbb-compare were run singly and their logs read in full: diff-score-accuracy 6/6, critical-regression 8/8, rasterization-pipeline 24/24, cli-security 20 passed and 3 skipped (Inkscape-gated, Inkscape not running), security-flags 15/15, browser-backends 11/11. HTML report escaping delegated; file names with & are rejected by the path validator, so that case needs an SVG value or a helper test.
 - 2026-12-11 HTML report escaping committed in e869c86 (tests 5/5; sbb-compare 43/43, sbb-compare-fbf 18/18, scanner 0 critical). Coverage of toFileHref: relative paths with quotes, # % ? and spaces; not covered: .. segments and the Windows absolute-path branch; the file-name test is skipped on win32. analyzeSvg returns numbers for width, height and viewBox (read by me); preserveAspectRatio is not interpolated in generateHtmlReport. Embedded SVG markup still relies on sanitizeSVGContent. The escaping worker never sent a final handback and its report keeps a RESULTS_PLACEHOLDER line.
 - 2026-12-11 FULL RUN on HEAD b0be995 (vitest run --coverage, no workers alongside, host load 140-210): exit 0, 61 files passed 1 skipped, 943 tests passed 0 failed 82 skipped, 782 s. Skips: registry-installation 44 (need the published version), viewbox-regeneration-accuracy 8 (env flag; all 9 cases run separately and passed), Inkscape-gated 30 (cli-security 3, inkscape-path-flag 2, sbb-inkscape-extract 9, svg2png 10, text2path 6; Inkscape not running, so unverified). Coverage 25.3% statements overall; CLI files read 0-38% because they run as child processes that V8 cannot see (known, noted in CLAUDE.md). Repo root unchanged by the run. Log: reports_dev/svg-bbox-plan/full-run/full.log.
+- 2026-12-11 Full run log read for Unhandled, Error: and retry text: none found (grepped, log not read line by line). Skip causes read from the sources: registry-installation needs VERIFY_NPM_VERSION; viewbox accuracy needs ENABLE_VIEWBOX_ACCURACY_TEST; Inkscape files use INKSCAPE_RUNNING gates. The run left one new stray file in the repo root, simple-rect_vs_simple-circle_comparison.html (gitignored; 23 older ones exist). A test still writes a comparison HTML to the working directory; not fixed. Correction: I ticked box 1 before reading its wording (suite and CI), then unticked it; the history shows both. Load average was 141 after the run and 183 before.
 
 ## Open items
 
