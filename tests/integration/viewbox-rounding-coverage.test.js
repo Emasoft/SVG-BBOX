@@ -9,6 +9,7 @@
  *   (iii) repeated --force runs on their own output stop changing (run 2 == run 3)
  *   (iv)  an old viewBox on the 0.5 grid at most 0.5 outside the fresh box is kept;
  *         one farther out is tightened
+ *   (v)   repeated runs also settle on an asset whose edge sits on a grid line
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -170,5 +171,26 @@ describe('viewBox rounding coverage (TRDD-HYW6HHP5)', () => {
     await fs.writeFile(tightenIn, fixtureSvg('9 19 53 33'), 'utf8');
     const tightened = await forceFix(tightenIn, path.join(tempDir, 'tighten_out.svg'));
     expect(tightened).toBe('10 20 51 31');
+  });
+
+  it('(v) repeated --force runs settle on a drawing whose edge sits on a grid line', async () => {
+    // WHY this asset: its top edge measures within a few thousandths of 0 and crosses it when
+    // the viewBox changes. Plain outward rounding, without the keep-old-edge rule, gave a
+    // different box on runs 2 and 3 here.
+    const asset = path.join(
+      projectRoot,
+      'assets/alignment_table_svg_preserveAspectRatio_attribute_diagram.svg'
+    );
+    const in1 = path.join(tempDir, 'table.svg');
+    const out1 = path.join(tempDir, 'table_run1.svg');
+    const out2 = path.join(tempDir, 'table_run2.svg');
+    const out3 = path.join(tempDir, 'table_run3.svg');
+    await fs.copyFile(asset, in1);
+
+    await forceFix(in1, out1);
+    const vb2 = await forceFix(out1, out2);
+    const vb3 = await forceFix(out2, out3);
+    expect(vb2).toBeTruthy();
+    expect(vb3).toBe(vb2);
   });
 });

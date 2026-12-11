@@ -114,6 +114,7 @@ describe('ViewBox Regeneration Accuracy (Critical Bug Discovery)', () => {
             'sbb-compare.cjs',
             originalPath,
             duplicatePath,
+            '--no-html',
             '--out-diff',
             path.join(tempDir, `${svg.name}_duplicate_diff.png`)
           ],

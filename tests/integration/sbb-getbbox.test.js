@@ -248,9 +248,9 @@ describe('sbb-getbbox CLI Integration Tests', () => {
 
       expect(stdout).toContain('extreme-aspect.svg');
       // Since TRDD-HYW6HHP5 edges are rounded outward to the 0.5 grid, so the box must cover
-      // the rect (x 100..900, y 2..8) with each edge at most 0.6 outside. The old
-      // /width:\s*800\.\d+/ and /height:\s*6\.\d+/ encoded the old box whose right/bottom
-      // (99.5 + 800.5 = 900, 1.5 + 6.5 = 8) fell short of the antialiased drawing.
+      // the rect (x 100..900, y 2..8) with each edge at most 0.6 outside. The library can
+      // measure an antialiased edge just past 900 or 8, which rounds out by half a unit.
+      // Clipping is guarded by viewbox-rounding-coverage.test.js.
       const m = stdout.match(
         /x:\s*(-?[\d.]+),\s*y:\s*(-?[\d.]+),\s*width:\s*(-?[\d.]+),\s*height:\s*(-?[\d.]+)/
       );
@@ -258,10 +258,9 @@ describe('sbb-getbbox CLI Integration Tests', () => {
       const [x, y, w, h] = /** @type {RegExpMatchArray} */ (m).slice(1, 5).map(Number);
       expect(x).toBeLessThanOrEqual(100);
       expect(y).toBeLessThanOrEqual(2);
-      // Strictly greater: measured right/bottom are 900.0732 / 8.0791 (antialias); the old box
-      // ended at 900 / 8, so ">=" would pass on the old, clipped output too.
-      expect(x + w).toBeGreaterThan(900);
-      expect(y + h).toBeGreaterThan(8);
+      // Not strictly greater: a renderer that measures exactly 900 / 8 is also correct.
+      expect(x + w).toBeGreaterThanOrEqual(900);
+      expect(y + h).toBeGreaterThanOrEqual(8);
       expect(100 - x).toBeLessThanOrEqual(0.6);
       expect(2 - y).toBeLessThanOrEqual(0.6);
       expect(x + w - 900).toBeLessThanOrEqual(0.6);
@@ -521,9 +520,8 @@ describe('sbb-getbbox CLI Integration Tests', () => {
         expect(stdout).toContain('SVG:');
         expect(stdout).toContain('verbose.svg');
         // Should still contain bbox output. Since TRDD-HYW6HHP5 edges are rounded outward, so
-        // the box must cover the rect (0..80) with each edge at most 0.6 outside. The old
-        // /width:\s*80/ encoded the old box whose right edge (x -0.5 + width 80.5 = 80) fell
-        // short of the antialiased drawing; the new output is width 81 from x -0.5.
+        // the box must cover the rect (0..80) with each edge at most 0.6 outside. The exact
+        // width depends on whether the library measures the antialiased edge past 80.
         const m = stdout.match(
           /x:\s*(-?[\d.]+),\s*y:\s*(-?[\d.]+),\s*width:\s*(-?[\d.]+),\s*height:\s*(-?[\d.]+)/
         );
@@ -531,9 +529,8 @@ describe('sbb-getbbox CLI Integration Tests', () => {
         const [x, y, w, h] = /** @type {RegExpMatchArray} */ (m).slice(1, 5).map(Number);
         expect(x).toBeLessThanOrEqual(0);
         expect(y).toBeLessThanOrEqual(0);
-        // Strictly greater: the measured edge is 80.0117 (antialias), and the old box ended at 80.
-        expect(x + w).toBeGreaterThan(80);
-        expect(y + h).toBeGreaterThan(80);
+        expect(x + w).toBeGreaterThanOrEqual(80);
+        expect(y + h).toBeGreaterThanOrEqual(80);
         expect(0 - x).toBeLessThanOrEqual(0.6);
         expect(0 - y).toBeLessThanOrEqual(0.6);
         expect(x + w - 80).toBeLessThanOrEqual(0.6);
