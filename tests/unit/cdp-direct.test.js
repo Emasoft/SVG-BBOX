@@ -600,29 +600,36 @@ describeUnix('cdp-direct: launchDirect failure paths', () => {
     expect(after).toEqual([]);
   });
 
-  it.skipIf(!fs.existsSync('/usr/bin/yes'))(
-    'kills a live child and removes the profile when DevTools never appears',
-    async () => {
-      // /usr/bin/yes ignores the flags and runs forever: a live child that never
-      // writes DevToolsActivePort, so only the launch timeout can end it.
+  it('kills a live child and removes the profile when DevTools never appears', async () => {
+    // WHY a script, not /usr/bin/yes: GNU yes (Linux CI) rejects --headless=new and
+    // exits at once, so the timeout path was never reached there. This script
+    // ignores every flag and stays alive, never writing DevToolsActivePort, so only
+    // the launch timeout can end it. The loop (not one long sleep) keeps a stray
+    // grandchild short-lived if the kill reaches only the shell.
+    const fakeDir = fs.mkdtempSync(`${os.tmpdir()}/sbb-fakebrowser-`);
+    const fake = `${fakeDir}/fake-browser`;
+    fs.writeFileSync(fake, '#!/bin/sh\nwhile :; do sleep 1; done\n');
+    fs.chmodSync(fake, 0o755);
+    try {
       const before = new Set(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('sbb-cdp-')));
-      await expect(launchDirect({ executablePath: '/usr/bin/yes', timeout: 500 })).rejects.toThrow(
+      await expect(launchDirect({ executablePath: fake, timeout: 500 })).rejects.toThrow(
         /Timed out waiting for .*DevToolsActivePort/
       );
       const after = fs
         .readdirSync(os.tmpdir())
         .filter((n) => n.startsWith('sbb-cdp-') && !before.has(n));
       expect(after).toEqual([]);
-      const ours = (line) =>
-        line.includes('/usr/bin/yes') && line.includes('--remote-debugging-port=0');
+      const ours = (line) => line.includes(fake) && line.includes('--remote-debugging-port=0');
       let left = processesMentioning('sbb-cdp-').filter(ours);
       for (let i = 0; i < 50 && left.length > 0; i++) {
         await new Promise((resolve) => setTimeout(resolve, 100));
         left = processesMentioning('sbb-cdp-').filter(ours);
       }
       expect(left).toEqual([]);
+    } finally {
+      fs.rmSync(fakeDir, { recursive: true, force: true });
     }
-  );
+  });
 });
 const BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const hasBrave = fs.existsSync(BRAVE);
