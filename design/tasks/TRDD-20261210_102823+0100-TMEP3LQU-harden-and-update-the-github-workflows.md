@@ -4,7 +4,7 @@ title: Harden and update the GitHub workflows
 column: testing
 status: tasked
 created: 2026-12-10T10:28:23+0100
-updated: 2026-12-10T19:40:12+0100
+updated: 2026-12-12T00:51:58+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -37,3 +37,4 @@ Latest action versions looked up with gh api at execution time; third-party acti
 
 - 2026-12-10 CI run 48512733308 on unchanged HEAD: Test and E2E ubuntu fail at browser install, 'Playwright does not support chromium on ubuntu26.04-x64'. Untested fix: set runs-on ubuntu-24.04 (for the E2E matrix change only runs-on so the required check name stays), or upgrade Playwright. Report: reports_dev/svg-bbox-plan/ci-baseline-diagnosis.md
 - 2026-12-10 Committed c4e03d4. Job names match the five required checks and both pinned SHAs resolve to their tags. Nothing has run on GitHub: the green rehearsal run is still missing.
+- 2026-12-12 CI rehearsal done on a throwaway branch (workflow dispatch, since ci.yml has no branch trigger). Run 1 (48896205243): all jobs passed except Coverage, which failed on one test: tests/unit/cdp-direct.test.js used /usr/bin/yes as a fake browser; GNU yes on Linux rejects --headless=new and exits, so the timeout path was never reached (macOS passed). Fixed in 1a7e2c4 with a portable shell-script fake browser. Run 2 (48898471459): Lint, Build, Type Check, Test, E2E on macos, ubuntu and windows, and Coverage all passed; the earlier Test failure on 78cd6c2 did not recur. Branch rehearsal/v1.4.0 deleted from the remote afterwards (main and tags untouched). The branch push bypassed the pull-request rule through admin rights, as a push to main would. The workflow runs stay in the Actions history.

@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-12T00:13:34+0100
+updated: 2026-12-12T00:52:09+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -26,7 +26,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 
 ## Acceptance
 
-- [ ] Full suite and CI green
+- [x] Full suite and CI green
 - [ ] Readiness report saved under reports/svg-bbox/
 - [x] Installed .git/hooks/pre-push audit step replaced with the bun audit step from scripts/hooks/pre-push
 - [ ] release.sh restores package.json and bun.lock when it fails after the version bump, shown by a run in a throwaway clone
@@ -68,6 +68,7 @@ Review: the README note must also warn that a shorter SVG_BBOX_FONT_TIMEOUT_MS c
 - 2026-12-11 FULL RUN on HEAD b0be995 (vitest run --coverage, no workers alongside, host load 140-210): exit 0, 61 files passed 1 skipped, 943 tests passed 0 failed 82 skipped, 782 s. Skips: registry-installation 44 (need the published version), viewbox-regeneration-accuracy 8 (env flag; all 9 cases run separately and passed), Inkscape-gated 30 (cli-security 3, inkscape-path-flag 2, sbb-inkscape-extract 9, svg2png 10, text2path 6; Inkscape not running, so unverified). Coverage 25.3% statements overall; CLI files read 0-38% because they run as child processes that V8 cannot see (known, noted in CLAUDE.md). Repo root unchanged by the run. Log: reports_dev/svg-bbox-plan/full-run/full.log.
 - 2026-12-11 Full run log read for Unhandled, Error: and retry text: none found (grepped, log not read line by line). Skip causes read from the sources: registry-installation needs VERIFY_NPM_VERSION; viewbox accuracy needs ENABLE_VIEWBOX_ACCURACY_TEST; Inkscape files use INKSCAPE_RUNNING gates. The run left one new stray file in the repo root, simple-rect_vs_simple-circle_comparison.html (gitignored; 23 older ones exist). A test still writes a comparison HTML to the working directory; not fixed. Correction: I ticked box 1 before reading its wording (suite and CI), then unticked it; the history shows both. Load average was 141 after the run and 183 before.
 - 2026-12-12 release.sh restore fix prepared as a patch, NOT applied: reports_dev/svg-bbox-plan/relfix/release-restore.patch (72 lines; git apply --check passes from the repo root; report relfix-report.md). It adds PRE_RELEASE_HEAD, a handle_exit restore when the exit is non-zero, the bump happened and HEAD has not moved, and a per-file git restore --staged --worktree over package.json, bun.lock, CHANGELOG.md and the minified bundle (wider than the old two-file list). Proof is partial: a hand-set harness showed the restore; both real runs stopped at the npm version check before any bump, so the main() assignment and the real failure path never ran. Waiting for the user: apply it with git apply, or allow me to edit release.sh. Version question (2.0.0 or 1.4.0) also unanswered.
+- 2026-12-12 CI rehearsal green on run 48898471459 after test fix 1a7e2c4 (details on TMEP3LQU); rehearsal branch deleted. Box 1 ticked: local full suite on b0be995 exit 0 plus every CI job success.
 
 ## Open items
 
