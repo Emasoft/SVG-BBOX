@@ -1,10 +1,10 @@
 ---
 trdd-id: XS99E2B9
 title: Update safe minor dependency versions
-column: todo
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:28:17+0100
-updated: 2026-12-10T10:34:14+0100
+updated: 2026-12-11T07:16:41+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -26,8 +26,13 @@ After the security bumps. One commit per package: playwright, @types/bun, pretti
 
 ## Acceptance
 
-- [ ] lint, typecheck and affected tests pass after each
+- [x] lint, typecheck and affected tests pass after each
 
 ## Approval log
 
 - 2026-12-10T10:28:17+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-11T07:16:41+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column todo).
+
+## Result
+
+chrome-launcher 1.2.3, terser 5.51.4, eslint-config-prettier 10.1.9, @playwright/test 1.65.2, prettier 3.10.2 (reformat separate), commits 6c376cb to 1362411, each after a frozen-lockfile install. @types/bun stays 1.3.6: 1.4.5 fails typecheck on process.on overloads (cause inferred from the errors). Report reports_dev/svg-bbox-plan/minor-bumps-report.md.
