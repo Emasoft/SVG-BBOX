@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T12:46:24+0100
+updated: 2026-12-11T13:22:43+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -33,7 +33,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [ ] release.sh bump, commit, tag and rollback paths exercised in a throwaway clone with no push to the real remote
 - [x] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
 - [x] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
-- [ ] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
+- [x] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
 - [x] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
 - [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
 - [ ] Every item under release.sh faults is fixed, or recorded as accepted with the reason; faults 1, 3, 4, 5 and 7 fixed before publishing; item 12 rechecked against the tag order CLAUDE.md describes
@@ -49,6 +49,7 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 Add an invalid (pipe-separated) batch file case to tests/integration/sbb-compare-exit-codes.test.js. Run by hand 2026-12-10, it exits 2; the test only asserts a missing batch file.
 Done in c8f1f61: the invalid batch file case is now in the exit code test (8 of 8 passed).
 Caveat: that case was written after the D4UTV1G9 fix, so it never failed against the old code (a worker measured exit 1 there before). Also: the missing input, unknown flag, bad --fbf-frame and missing batch rows assert only exit 2; give each an expected message.
+Flag-versus-docs check done in c081c95 (README, API.md, help strings); backend line done in c2b457b. Report reports_dev/svg-bbox-plan/upgrade-docs-report.md. Left unchanged as behaviour, not release blockers: sbb-compare --fbf-frame silently takes the first number of a list or range; sbb-extract -v means version only as first argument; --inkscape-path exists only on sbb-inkscape-getbbox; Inkscape help prints browser env vars; --scale ranges differ per tool; sbb-svg2png and sbb-chrome-getbbox read unknown short flags as positionals. Not checked: file-not-found exit rows of sbb-inkscape-extract and sbb-inkscape-svg2png.
 
 ## Open items
 
