@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T13:38:08+0100
+updated: 2026-12-11T13:39:24+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -52,6 +52,7 @@ Caveat: that case was written after the D4UTV1G9 fix, so it never failed against
 Flag-versus-docs check done in c081c95 (README, API.md, help strings); backend line done in c2b457b. Report reports_dev/svg-bbox-plan/upgrade-docs-report.md. Left unchanged as behaviour, not release blockers: sbb-compare --fbf-frame silently takes the first number of a list or range; sbb-extract -v means version only as first argument; --inkscape-path exists only on sbb-inkscape-getbbox; Inkscape help prints browser env vars; --scale ranges differ per tool; sbb-svg2png and sbb-chrome-getbbox read unknown short flags as positionals. Not checked: file-not-found exit rows of sbb-inkscape-extract and sbb-inkscape-svg2png.
 Box 8 unticked again: README lines 1760-2160 were never accounted for in the flag check, now being verified. Two silent failures, wrongly filed above as not release blockers, are to be fixed: sbb-compare --fbf-frame takes the first number of a list or range without error; sbb-compare --batch exits 0 when pairs fail.
 Review of the sbb-compare proposal passed; handed to the investigation worker: strict --fbf-frame in every affected tool (truncation known from code reading, extent being confirmed) and --batch exit 2 when any pair fails (breaking change, README, upgrade notes and tests included), plus README notes on the new edge rounding and what --force now keeps. text_to_path accuracy assertion changed to a viewBox coverage check, because sbb-compare aborts that pair without comparing pixels. Short-flag case read in code: sbb-svg2png with -q as second argument fails the output extension check, so no stray file is written; a third argument is silently ignored. Left as is.
+Correction to the entry above: the text_to_path assertion change is only requested from the viewbox worker, not yet in the test file; no tracked source file had changed when checked. README sentences about the new rounding are committed only after the code change has passed its tests and is committed, and dropped otherwise. The two workers may run tests at the same time, so rerun any failing file alone before calling it a regression.
 
 ## Open items
 
