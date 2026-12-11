@@ -4,7 +4,7 @@ title: Selectable browser backends and flags
 column: human_review
 status: tasked
 created: 2026-12-10T10:17:42+0100
-updated: 2026-12-10T19:28:43+0100
+updated: 2026-12-11T04:42:21+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -52,3 +52,7 @@ Committed in df93d68. Box 3 stays open: runs that hit the older hang (NMBE4SZ7) 
 Worker decisions: precedence is --backend, then SVG_BBOX_BACKEND, then SBB_BROWSER_WS, then puppeteer. Flags become env vars so child CLIs inherit them. --browser clears the browser path variables. sbb-test does not fall back when an explicit non-default backend fails. Limits: Undetectable is mock-only and an already running profile is an error; auto is unit-tested with a fake probe only; a signal or process.exit without safeShutdown can leave our context on an attached browser or an Undetectable profile running.
 Open behaviour questions to settle before release: (1) --cdp-url is silently ignored with a launching backend. (2) SVG_BBOX_CDP_ALLOW_REMOTE=1 in the environment permits a remote host without the --cdp-allow-remote flag.
 - 2026-12-10 Box 3: browser-backends 10/10 after c7f275e, then no Brave process and no new sbb-* or puppeteer profile dir (/tmp/svgbbox-verify/launch-sites.log). Stays open for the two behaviour questions to the user (remote opt-in via env var; --cdp-url with a launching backend).
+
+## Decisions
+
+- 2026-12-11 Decided by the main agent under the user's words 'you have my authorization to do everything you need. i trust you. so solve all issues.' after both questions stayed unanswered; the user can veto. (1) Only the typed --cdp-allow-remote permits a remote browser, not SVG_BBOX_CDP_ALLOW_REMOTE. (2) A typed --cdp-url with a backend that launches its own browser is an error.

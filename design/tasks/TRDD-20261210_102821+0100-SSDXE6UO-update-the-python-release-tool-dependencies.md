@@ -1,10 +1,10 @@
 ---
 trdd-id: SSDXE6UO
 title: Update the Python release tool dependencies
-column: todo
+column: dev
 status: tasked
 created: 2026-12-10T10:28:21+0100
-updated: 2026-12-10T10:34:22+0100
+updated: 2026-12-11T04:42:48+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: security
