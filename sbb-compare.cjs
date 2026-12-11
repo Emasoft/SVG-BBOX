@@ -1455,6 +1455,95 @@ async function calculateRenderParams(svg1Path, svg2Path, args, browser) {
   return params;
 }
 
+/**
+ * Upper bound in ms for the web-font wait before each SVG render.
+ * Default FONT_TIMEOUT_MS (8000); override with SVG_BBOX_FONT_TIMEOUT_MS.
+ * WHY fall back on bad input: a typo must neither turn the wait off nor make
+ * it unbounded. An explicit "0" is accepted and skips the wait.
+ * @returns {number}
+ */
+function getFontTimeoutMs() {
+  const raw = process.env.SVG_BBOX_FONT_TIMEOUT_MS;
+  if (raw === undefined || raw.trim() === '') return FONT_TIMEOUT_MS;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) return FONT_TIMEOUT_MS;
+  // WHY ceil, not floor: "0.5" must mean a short wait, not silently skip it
+  // (only an explicit "0" skips). WHY clamp: setTimeout treats a delay above
+  // 2^31-1 ms as 1 ms, which would turn the wait off instead of making it longer.
+  return Math.min(Math.ceil(value), 2147483647);
+}
+
+/**
+ * Elements and CSS that make an SVG change over time. Errs toward a match:
+ * SMIL elements, CSS animations, and anything that loads a raster or video
+ * (<image>, <feImage>, <img>, <video>: an animated GIF/APNG/SVG cannot be
+ * detected from the text). An optional namespace prefix (<svg:animate>) is
+ * allowed. Not covered: CSS url() images, because url() also names every
+ * gradient and web font.
+ */
+const SVG_ANIMATION_PATTERN =
+  /<(?:[\w.-]+:)?(?:animate|animateTransform|animateMotion|animateColor|set|image|feImage|img|video)\b|@keyframes|animation(?:-name)?\s*:/i;
+
+/**
+ * True when the SVG text may render differently depending on capture time.
+ * @param {string} svgText - Sanitized SVG markup
+ * @returns {boolean}
+ */
+function svgMayAnimate(svgText) {
+  return SVG_ANIMATION_PATTERN.test(svgText);
+}
+
+/**
+ * Wait until the page web fonts are loaded (document.fonts.ready), but at
+ * most timeoutMs. Returns early when the page has no pending fonts.
+ * @param {import('puppeteer').Page} page - Page whose fonts to wait for
+ * @param {number} timeoutMs - Upper bound in ms; 0 skips the wait
+ * @returns {Promise<void>}
+ */
+async function waitForFontsReady(page, timeoutMs) {
+  if (timeoutMs <= 0) return;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const fontsReady = page
+    .evaluate(async () => {
+      /* eslint-disable no-undef */
+      // WHY read offsetHeight first: it forces a layout, which starts the
+      // loads of every font the text uses, so fonts.ready cannot resolve
+      // before those loads are queued.
+      void document.body.offsetHeight;
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      /* eslint-enable no-undef */
+    })
+    .then(
+      () => /** @type {string | null} */ (null),
+      // WHY return the error instead of throwing: the screenshot is still
+      // taken, as with the old fixed sleep, but the failure is reported below.
+      // A rejection that arrives after the cap won (for example after
+      // page.close()) is also absorbed here, so it is never unhandled.
+      (/** @type {unknown} */ err) => (err instanceof Error ? err.message : String(err))
+    );
+  /** @type {Promise<string>} */
+  const cap = new Promise((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), timeoutMs);
+  });
+  try {
+    const outcome = await Promise.race([fontsReady, cap]);
+    // WHY warn on stderr: a render taken before fonts finished may differ
+    // from the same SVG rendered with its fonts; stdout stays clean for --json.
+    if (outcome === 'timeout') {
+      console.warn(`sbb-compare: web fonts not ready after ${timeoutMs} ms; rendering anyway`);
+    } else if (outcome !== null) {
+      console.warn(`sbb-compare: font wait failed (${outcome}); rendering anyway`);
+    }
+  } finally {
+    // WHY clearTimeout: a pending timer keeps Node alive for the whole cap
+    // after the work is done (the same bug TRDD-35TMIRXG fixed for --backend cdp).
+    clearTimeout(timer);
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // PNG RENDERING
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1520,8 +1609,19 @@ async function renderSvgToPng(svgPath, outputPath, width, height, browser) {
     </html>
   `);
 
-  // Wait for fonts and rendering
-  await new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT_MS));
+  // WHY wait for document.fonts.ready instead of a fixed sleep (TRDD-HOVRENBA):
+  // the old code slept FONT_TIMEOUT_MS (8 s) on every render, even for an SVG
+  // with no text. setContent() already waits for the load event, so only web
+  // fonts can still be pending, and fonts.ready resolves as soon as they load.
+  // FONT_TIMEOUT_MS (or SVG_BBOX_FONT_TIMEOUT_MS) stays as the upper bound.
+  // An SVG that may animate keeps the old fixed sleep: the sleep also fixed
+  // WHEN it was captured, and an unpinned FBF.SVG was captured on a different
+  // frame without it (measured). The env var does not shorten that sleep.
+  if (svgMayAnimate(sanitizedSvg)) {
+    await new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT_MS));
+  } else {
+    await waitForFontsReady(page, getFontTimeoutMs());
+  }
 
   await page.screenshot({
     path: safeOutputPath,
@@ -3099,4 +3199,6 @@ if (require.main === module) {
 }
 
 // WHY bare main (not runCLI(main)): tests handle exit-code capture themselves.
-module.exports = { main };
+// WHY the font-wait helpers are exported: tests/unit/sbb-compare-font-wait.test.js
+// checks them without launching a browser (TRDD-HOVRENBA).
+module.exports = { main, getFontTimeoutMs, svgMayAnimate, waitForFontsReady };

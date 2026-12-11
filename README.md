@@ -393,7 +393,8 @@ Every tool also exposes:
   - `sbb-extract`: 0 success, 1 any error.
   - `sbb-chrome-extract`: 0 success, 10 input or batch file outside the allowed
     directories (or input not a `.svg` file), 1 any other error. In `--batch`
-    mode a failed entry is printed and the exit code stays 0.
+    mode the exit code is 1 when any entry fails (including an entry outside the
+    allowed directories), after all other entries have been processed.
   - `sbb-chrome-getbbox`: 0 every requested bbox was measured, 10 input outside
     the allowed directories (or not a `.svg` file), 1 a bbox could not be
     measured (printed as `ERROR:`), invalid argument, missing file or runtime
@@ -609,6 +610,7 @@ another tool passes the choice on.
 | `PUPPETEER_CHROME_VERSION`       | Build id of Puppeteer's Chrome to look for (default: the one Puppeteer pins) |
 | `SVG_BBOX_SKIP_BROWSER_DOWNLOAD` | `1` or `true`: never download Puppeteer's Chrome                             |
 | `SVG_BBOX_NO_OPEN`               | `1`: never open previews/reports in a browser window                         |
+| `SVG_BBOX_FONT_TIMEOUT_MS`       | sbb-compare: font wait cap, ms (8000, `0` skips); animation/images: fixed 8s |
 | `SVG_BBOX_BACKEND` and the rest  | See [Browser backends](#browser-backends)                                    |
 
 `lib/chrome-pool.cjs` also reads `SVG_BBOX_MAX_BROWSERS` (default 3),
