@@ -125,7 +125,7 @@
     "prepublishOnly": "npm run build && node scripts/validate-build.cjs && npm run lint && npm run typecheck && npm exec vitest run tests/integration/package-installation.test.js"
   },
   "dependencies": {
-    "chrome-launcher": "^1.2.1",
+    "chrome-launcher": "^1.2.3",
     "pngjs": "^7.0.0",
     "puppeteer": "^26",
     "sharp": "^0.35.6"
