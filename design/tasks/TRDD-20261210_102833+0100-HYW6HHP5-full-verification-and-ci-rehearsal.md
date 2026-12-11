@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T15:56:29+0100
+updated: 2026-12-11T16:17:37+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -59,6 +59,7 @@ sbb-compare fixes committed in 0d2d095 (breaking: --batch exit 2 on a failed pai
 From reviews: (1) correction, the frame-pin failure is known present at 9d4168f only; whether v1.3.1 has it is not checked. (2) Also open: sbb-getbbox silently ignores --fbf-frame and --sprite with --dir and --list. (3) Planned: sbb-fix-viewbox --batch exits non-zero when a file fails, with the README sentence updated. (4) After both workers end: run sbb-getbbox and viewbox-rounding-coverage tests on the settled tree; check the README claims that --quiet works around the pin bug and that getbbox --json without a value auto-names a file.
 caafcfb was committed on the worker report, while sbb-getbbox.cjs was still being edited by another worker: rerun sbb-getbbox and viewbox-rounding-coverage tests after it ends. The three older tests with >= no longer detect the old clipping. --no-html does not stop sbb-compare writing the comparison HTML into the working directory, so do not tick the no-leftover-files box on that assumption.
 Open, older than this session's commits: the sbb-compare HTML report inserts file names unescaped; the path check rejects < and > but not a double quote. Plan: escape them before release, once no worker is editing sbb-compare.cjs. Asked the user 2026-12-11: version 2.0.0 or 1.4.0, and how to apply the blocked release.sh restore fix (the guard also refused because untracked files exist; the user may apply it or allow it, no rewording around the guard).
+Identical-files difference explained (reports_dev/svg-bbox-plan/dupdiff-report.md; Brave 158 on macOS): a REGRESSION of this release. Replacing sbb-compare's fixed 8 s sleep with the font wait (TRDD-HOVRENBA) captures while the render can still land in one of two anti-aliasing states: 5,888 px or 0. One-variable test with only the sleep restored: 10 of 10 clean; v1.3.1 10 of 10 clean; 300 ms and 2 s waits still flip. A --disable-gpu-rasterization flag also removed it but changes every tool's pixels, mechanism unknown, no tests run. Also: the frame-pin text-mode failure already exists in v1.3.1.
 
 ## Open items
 
