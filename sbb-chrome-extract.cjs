@@ -603,8 +603,12 @@ function printHelp() {
       },
       // WHY (TRDD-K315E61S): these rows are the codes measured on this tool; errors thrown into runCLI exit through getExitCode() (lib/cli-utils.cjs), so the old "2 = file not found" row was never true.
       exitCodes: [
-        [0, 'Success. In --batch mode also when some entries failed (each failure is printed)'],
-        [1, 'Invalid argument, file not found, element not found, or runtime failure'],
+        [0, 'Success. In --batch mode, every entry was extracted'],
+        [
+          1,
+          'Invalid argument, file not found, element not found, or runtime failure. In --batch ' +
+            'mode, at least one entry failed for any reason (the others are still processed)'
+        ],
         [10, 'Input or batch file outside the allowed directories, or input not a .svg file']
       ],
       notes:
@@ -1032,12 +1036,18 @@ async function main() {
       }
     }
 
+    // WHY (TRDD-N2FJ8VX7): a script must be able to tell that an entry failed, also with
+    // --quiet. exitCode (not process.exit) so the output written above still drains.
+    const failed = results.filter((r) => r.error).length;
+    if (failed > 0) {
+      process.exitCode = 1;
+    }
+
     // Output batch summary
     // WHY: Summary suppressed in quiet mode
     if (!MODULE_QUIET) {
       console.log('');
       const successful = results.filter((r) => !r.error).length;
-      const failed = results.filter((r) => r.error).length;
 
       if (failed === 0) {
         printSuccess(`Batch complete! ${successful}/${entries.length} extraction(s) successful.`);

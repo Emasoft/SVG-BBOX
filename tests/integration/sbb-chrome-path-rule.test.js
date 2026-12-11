@@ -146,6 +146,7 @@ describe('sbb-chrome-extract input path rule', () => {
 
     const refused = await cli('sbb-chrome-extract', ['--batch', 'list.txt']);
     expect(refused.stderr).toContain(REJECTED);
+    expect(refused.code).toBe(1);
     expect(written('b.svg')).toBe(false);
 
     const allowed = await cli('sbb-chrome-extract', [
@@ -170,5 +171,26 @@ describe('sbb-chrome-extract input path rule', () => {
     const allowed = await cli('sbb-chrome-extract', ['--batch', list, '--trusted-mode']);
     expect(allowed.code).toBe(0);
     expect(written('c.svg')).toBe(true);
+  });
+});
+
+describe('sbb-chrome-extract --batch exit code', () => {
+  // WHY the failing entry comes first (TRDD-N2FJ8VX7): the good one proves the batch goes on.
+  it.each([
+    ['normal', []],
+    ['--quiet', ['--quiet']]
+  ])('is 1 when an entry fails, after processing the others (%s)', async (name, flags) => {
+    const good = 'good-' + name + '.svg';
+    fs.writeFileSync(
+      path.join(work, 'mixed.txt'),
+      'in.svg\tnope\tbad.svg\nin.svg\tr\t' + good + '\n'
+    );
+
+    const r = await cli('sbb-chrome-extract', ['--batch', 'mixed.txt', ...flags]);
+
+    expect(r.stderr).toContain('Failed: in.svg');
+    expect(fs.existsSync(path.join(work, good))).toBe(true);
+    expect(fs.existsSync(path.join(work, 'bad.svg'))).toBe(false);
+    expect(r.code).toBe(1);
   });
 });
