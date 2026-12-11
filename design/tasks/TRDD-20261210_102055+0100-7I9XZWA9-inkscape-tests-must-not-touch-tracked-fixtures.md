@@ -1,10 +1,10 @@
 ---
 trdd-id: 7I9XZWA9
 title: Inkscape tests must not touch tracked fixtures
-column: dev
+column: human_review
 status: tasked
 created: 2026-12-10T10:20:55+0100
-updated: 2026-12-11T03:01:46+0100
+updated: 2026-12-11T03:59:37+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: bugfix
@@ -46,6 +46,7 @@ tests/integration/sbb-inkscape-text2path.test.js about 239-251 writes into tests
 - 2026-12-10 Correction: the 360 s durations were three attempts (retry x2) of about 120 s each, not one 360 s run.
 - 2026-12-10 Gating committed in c8fb740 (37 passed, 30 skipped, no Inkscape launched). Still open: with Inkscape running the tests have never run; sbb-inkscape-extract.test.js still writes the tracked tests/fixtures/multi-objects.svg in beforeAll when the gate is on; some old inkscapeAvailable guards could report a pass without running.
 - 2026-12-10 NEXT for this card (after the routing and CDP workers finish): move the multi-objects.svg write in sbb-inkscape-extract.test.js into its temp dir, fold the old inkscapeAvailable guards into the skip condition, and find the handle behind vitest's 'something prevents Vite server from exiting' seen in the Inkscape-files run. 3 cli-security tests now run only with Inkscape open.
+- 2026-12-11 Fixture write moved to a temp dir, early-return guards removed, retry leftover fixed; committed. The gated tests have never run. Waiting for a run with Inkscape already open by the user: run the four sbb-inkscape/inkscape-path-flag files singly, then tick the box. Vite exit warning cause not found.
 
 ## Notes
 

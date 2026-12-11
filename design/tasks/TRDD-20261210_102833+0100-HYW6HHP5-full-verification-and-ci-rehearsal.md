@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T02:05:05+0100
+updated: 2026-12-11T03:59:45+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -34,6 +34,8 @@ After every other card. Full vitest with coverage compared with the baseline, e2
 - [ ] bun run build and validate-build pass, and getPuppeteerBrowserPath has a regression test
 - [ ] bun add with --minimum-release-age=0 verified to work (the bun binary has an error text requiring a positive number)
 - [ ] svg-bbox browsers prints the backend that would be used (in the plan, not built), and every CLI flag is checked against the docs (only browser flags and variables were checked under TEGZPYA1)
+- [ ] vitest.config.js globalTeardown (not a vitest option, so tests/helpers/global-teardown.js never runs) is removed or replaced without its machine-wide pkill of headless Chrome
+- [ ] A test run leaves no *_diff.png in the repo root (14 ignored ones are there now, suspected from sbb-compare tests without --out-diff)
 
 ## Approval log
 
