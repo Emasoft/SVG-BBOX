@@ -306,14 +306,14 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
   test:
-    needs: [lint, typecheck]  # Explicit: test only runs if both pass
+    needs: [lint, typecheck] # Explicit: test only runs if both pass
     runs-on: ubuntu-latest
 
 # WRONG: Implicit (unreliable)
 jobs:
-  a-lint:      # Relies on alphabetical ordering
+  a-lint: # Relies on alphabetical ordering
   b-typecheck:
-  c-test:      # Might run before a and b!
+  c-test: # Might run before a and b!
 ```
 
 ### 9. Concurrency Control
