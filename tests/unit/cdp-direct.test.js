@@ -841,3 +841,43 @@ describe.skipIf(!hasBrave)(
     }, 120000);
   }
 );
+
+describe.skipIf(!hasBrave)('cdp-direct: node exit after close', () => {
+  // TRDD-35TMIRXG: the grace timer that close() raced against the browser exit was
+  // never cleared, so node stayed alive until it fired, about 5 s later.
+  it('lets node exit within 1 s of the browser closing, leaving nothing behind', async () => {
+    // The child times itself, so a slow parent cannot add to the measured gap.
+    const script = [
+      'const fs = require("fs");',
+      'const { launchDirect } = require(' +
+        JSON.stringify(require.resolve('../../lib/cdp-direct.cjs')) +
+        ');',
+      'let goneAt = 0;',
+      'let dir = "";',
+      'let timers = -1;',
+      'process.on("exit", () => fs.writeSync(1, JSON.stringify({ lingerMs: Date.now() - goneAt, timers, dir })));',
+      'launchDirect({ executablePath: ' + JSON.stringify(BRAVE) + ' }).then(async (b) => {',
+      '  dir = b._userDataDir;',
+      '  b.process().once("exit", () => { goneAt = Date.now(); });',
+      '  await b.close();',
+      '  timers = process.getActiveResourcesInfo().filter((r) => r === "Timeout").length;',
+      '});'
+    ].join('\n');
+    const out = execFileSync(process.execPath, ['-e', script], {
+      encoding: 'utf8',
+      timeout: 90000
+    });
+    const { lingerMs, timers, dir } = JSON.parse(out);
+    // Fails on a leftover timer however long the browser took to exit; the time
+    // check alone passes when a slow browser has already used up most of the 5 s.
+    expect(timers).toBe(0);
+    expect(lingerMs).toBeLessThan(1000);
+    expect(fs.existsSync(dir)).toBe(false);
+    let leftovers = processesMentioning(dir);
+    for (let i = 0; i < 50 && leftovers.length > 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      leftovers = processesMentioning(dir);
+    }
+    expect(leftovers).toEqual([]);
+  }, 120000);
+});
