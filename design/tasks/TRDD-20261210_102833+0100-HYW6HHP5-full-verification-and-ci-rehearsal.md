@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-11T12:12:36+0100
+updated: 2026-12-11T12:46:24+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -92,3 +92,8 @@ From the 2026-12-11 exercise, none fixed. Items marked inferred were not run.
 13. Fixed shared /tmp file names; three of them are not cleaned up.
 14. The npm ping registry is hard-coded (line 3862).
 15. Suspected, not run: update_changelog assigns the git-cliff output under set -e, so a git-cliff failure may abort the release before the branch that treats it as non-fatal.
+
+## Viewbox clip diagnosis 2026-12-11
+
+Root cause: sbb-fix-viewbox.cjs 619-624 and sbb-getbbox.cjs (same helpers, v1.3.1 has them too) floor x,y and ceil width,height to 0.5 independently, so the right and bottom edges can fall short by just under 0.5 units. Measured on one file (alignment_table asset): 0.17 right, 0.10 bottom. Report reports_dev/svg-bbox-plan/viewbox-clip-report.md. Variants A, B, C each fail one of no-clip, stable, exact rects. Testing variant D (edge rounding, under --force keep an old grid edge that still covers). Apply D only if it passes the scratch checks, an independent browser render (viewbox-extent.cjs) and the covering test files, and getbbox gets a tested fix too; otherwise keep the 1.3.1 rounding, document the bound of under 0.5 units, and put it in the publish question for the user to veto. The alignment_table accuracy assertion needs rewriting either way (every variant box misses the compare tool 0.001 aspect-ratio limit, by calculation).
+Correction: the claim above that every variant box misses the 0.001 aspect-ratio limit is wrong. Variant A pass 2 (554x334) is within it. The current box and the measured first-pass boxes miss it; variant D is unmeasured. Both gated accuracy tests (alignment_table and text_to_path) have expectations that need correcting regardless of the rounding fix. getbbox candidate must also equal the viewBox of D output when run on it, or the difference gets documented. The under-0.5 bound is from rounding only, on top of the measurement's own error.
