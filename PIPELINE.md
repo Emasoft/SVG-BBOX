@@ -244,15 +244,15 @@ diagnostic information.
 
 ```sh
 # CORRECT: Visible failure with fix instructions
-if ! npm audit --audit-level=high; then
+if ! bun audit --audit-level=high; then
     echo "Security vulnerabilities found!"
-    echo "Run 'npm audit fix' to attempt automatic fixes."
+    echo "Run 'bun update <package>' to pull fixed versions."
     echo "See above for specific vulnerabilities."
     exit 1
 fi
 
 # WRONG: Silent failure
-npm audit 2>/dev/null || true  # Security issues hidden
+bun audit 2>/dev/null || true  # Security issues hidden
 
 # WRONG: Suppressed diagnostics
 bun run test > /dev/null 2>&1 || exit 1  # No way to debug failures
@@ -514,10 +514,10 @@ env:
 
 ```sh
 # WRONG: Silent failure
-npm audit || true  # Security issues? Who cares!
+bun audit || true  # Security issues? Who cares!
 
 # RIGHT: Explicit handling
-npm audit --audit-level=high || {
+bun audit --audit-level=high || {
     echo "Security vulnerabilities found. See above."
     exit 1
 }
@@ -636,8 +636,10 @@ set -e
 bun run lint || { echo "Lint failed"; exit 1; }
 bun run typecheck || { echo "Typecheck failed"; exit 1; }
 
-# Security (high/critical only)
-npm audit --audit-level=high || { echo "Security audit failed"; exit 1; }
+# Security: high/critical block, and so does an unknown result. The real
+# step (scripts/hooks/pre-push, Step 3) parses `bun audit --json` with jq
+# and fails closed when that output is not parsable.
+bun audit --audit-level=high || { echo "Security audit failed"; exit 1; }
 
 # Build validation
 bun run build || { echo "Build failed"; exit 1; }
@@ -891,7 +893,7 @@ done
 | Typecheck | `tsc --noEmit`                   | TypeScript        |
 | Test      | `vitest run`                     | Vitest            |
 | Build     | `node scripts/build-min.cjs`     | Terser            |
-| Security  | `npm audit --audit-level=high`   | npm               |
+| Security  | `bun audit --audit-level=high`   | Bun               |
 
 ### Python (uv/pip)
 
@@ -1041,14 +1043,18 @@ done
 
 ### Security audit blocks release
 
-**Symptoms:** `npm audit` finds vulnerabilities
+**Symptoms:** `bun audit` finds high or critical advisories, or the pre-push
+hook reports the audit result as UNKNOWN
 
 **Solutions:**
 
-1. `npm audit fix` for compatible updates
-2. `npm audit fix --force` for major updates (test thoroughly)
+1. `bun update <package>` for compatible updates
+2. `bun update <package> --latest` for major updates (test thoroughly)
 3. Add `overrides` in package.json for false positives
-4. Use `--audit-level=high` to ignore moderate/low
+4. Moderate and low advisories are listed but do not block; only high and
+   critical do
+5. UNKNOWN means `bun audit --json` gave no parsable result (network error, no
+   `jq`, empty output): run `bun audit` by hand and read its output
 
 ### Tag exists but release failed
 
