@@ -1731,7 +1731,21 @@ async function renderSvgToPng(svgPath, outputPath, width, height, browser) {
   if (!latestCapture) {
     throw new Error('Screenshot capture produced no data');
   }
-  fs.writeFileSync(safeOutputPath, latestCapture);
+  // WHY: .tmp-compare is shared by concurrent sbb-compare processes (parallel tests, CI
+  // coverage job); another process's empty-dir cleanup (rmdirSync) can remove it between
+  // our mkdir and this write, giving ENOENT. Recreate it and retry once.
+  try {
+    fs.writeFileSync(safeOutputPath, latestCapture);
+  } catch (writeErr) {
+    if (
+      !(writeErr instanceof Error) ||
+      /** @type {NodeJS.ErrnoException} */ (writeErr).code !== 'ENOENT'
+    ) {
+      throw writeErr;
+    }
+    fs.mkdirSync(path.dirname(safeOutputPath), { recursive: true });
+    fs.writeFileSync(safeOutputPath, latestCapture);
+  }
 
   await page.close();
 }
