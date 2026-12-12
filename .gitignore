@@ -90,6 +90,8 @@ tests/.tmp-e2e-*/
 # reports/ and design/ are PROJECT scope and git-tracked in full (owner order 2026-12-12).
 # This negation overrides the local .git/info/exclude block, which ignores reports/.
 !/reports/
+# Server-seeded rule overlays under .claude/rules are machine-managed, not project files
+/.claude/rules/3-pillars-spec.md
 
 # Package manager locks (bun.lock is the tracked lockfile; ignore others)
 package-lock.json
