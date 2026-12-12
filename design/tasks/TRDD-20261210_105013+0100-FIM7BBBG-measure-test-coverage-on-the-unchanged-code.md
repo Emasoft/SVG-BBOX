@@ -4,7 +4,7 @@ title: Measure test coverage on the unchanged code
 column: todo
 status: tasked
 created: 2026-12-10T10:50:13+0100
-updated: 2026-12-10T10:50:19+0100
+updated: 2026-12-13T00:04:45+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -34,3 +34,7 @@ The baseline run printed no coverage table because tests failed, so no coverage 
 ## Approval log
 
 - 2026-12-10T10:50:13+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Progress note
+
+2026-12-13: not the card's acceptance. A full run with --coverage.reportOnFailure=true was made on the working tree at HEAD 8b987c1 (not a disposable copy of f6fbc7e): 62 files passed, 1005 tests passed, 85 skipped, all-files lines 26.83%, statements 26.95%, branches 19.59%, functions 38.52%. Log (gitignored): reports_dev/svg-bbox-plan/coverage-head-8b987c1-run2.log. A first run at the same HEAD failed one test under host load 96 and wrote no table. The 25.08% quoted earlier in the session is in no saved log. Boxes stay unticked: the figures are for 8b987c1, not f6fbc7e, and no disposable copy was used.
