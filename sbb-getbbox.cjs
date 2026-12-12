@@ -356,7 +356,10 @@ function repairSvgAttributes(svgMarkup, bbox) {
   }
 
   // WHY: svgMatch[1] may be undefined if the regex didn't capture anything
-  const attrs = svgMatch[1] || '';
+  // WHY: a self-closing <svg/> captures its trailing "/" into svgMatch[1]; strip it
+  // here and re-add it at the end, or the appended attributes land after the "/".
+  const selfClosing = /\/\s*$/.test(svgMatch[1] || '');
+  const attrs = (svgMatch[1] || '').replace(/\/\s*$/, '');
   const hasViewBox = /viewBox\s*=/.test(attrs);
   const hasWidth = /\swidth\s*=/.test(attrs);
   const hasHeight = /\sheight\s*=/.test(attrs);
@@ -392,7 +395,7 @@ function repairSvgAttributes(svgMarkup, bbox) {
     newAttrs += ' preserveAspectRatio="xMidYMid meet"';
   }
 
-  return svgMarkup.replace(/<svg([^>]*)>/, `<svg${newAttrs}>`);
+  return svgMarkup.replace(/<svg([^>]*)>/, `<svg${newAttrs}${selfClosing ? '/' : ''}>`);
 }
 
 // ============================================================================
