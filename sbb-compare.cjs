@@ -1708,11 +1708,27 @@ async function renderSvgToPng(svgPath, outputPath, width, height, browser) {
     await waitForRenderSettle(page, getFontTimeoutMs());
   }
 
-  await page.screenshot({
-    path: safeOutputPath,
-    type: 'png',
-    omitBackground: true
-  });
+  // WHY a stable-capture loop (TRDD-HYW6HHP5): CI run 48974392241 (Linux, coverage job)
+  // reported 36% difference for a file compared with itself, on all retries; it did not
+  // reproduce on macOS (5 of 5 passes), so this guard is NOT proven to be the fix. A single
+  // capture can land on a blank or half-painted frame under CPU starvation, so capture
+  // until two consecutive captures are byte-identical (at most 5 captures); the last
+  // capture is kept even if none matched. An SVG that may animate takes ONE capture:
+  // its frame is pinned by the fixed sleep above and repeating captures would move it.
+  const maxCaptures = svgMayAnimate(sanitizedSvg) ? 1 : 5;
+  let previousCapture = null;
+  let latestCapture = null;
+  for (let attempt = 0; attempt < maxCaptures; attempt++) {
+    latestCapture = await page.screenshot({ type: 'png', omitBackground: true });
+    if (previousCapture && Buffer.compare(previousCapture, latestCapture) === 0) {
+      break;
+    }
+    previousCapture = latestCapture;
+    if (attempt < maxCaptures - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  fs.writeFileSync(safeOutputPath, latestCapture);
 
   await page.close();
 }
