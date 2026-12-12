@@ -8,11 +8,8 @@
  * alone, all missing with a bbox, null bbox, Number(x)||0 coercion (NaN,
  * undefined, numeric strings, injection string), only the first <svg> tag
  * rewritten, the \swidth= rule (stroke-width / data-width do not count),
- * negative and decimal values, self-closing <svg/>.
- *
- * Known defect pinned (not fixed here): a self-closing root <svg .../> keeps
- * its "/" inside the captured attributes, so new attributes are appended
- * after it and the tag loses its self-closing form (see that test).
+ * negative and decimal values, self-closing <svg/> (the "/" stays at the end
+ * of the tag; this was a library defect, fixed in the same commit as this file).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -133,16 +130,13 @@ describe('repairSvgAttributes', () => {
     );
   });
 
-  it('on a self-closing <svg/> appends after the "/" (pinned current behaviour, malformed output)', () => {
-    // WHY pinned, not skipped: the regex <svg([^>]*)> captures the trailing
-    // "/" as part of the attributes, so the rewrite yields `.../ viewBox=...>`
-    // — the "/" ends up mid-tag and the element is no longer self-closing.
-    // This is a library defect (reported, not fixed here); the test records
-    // the real output so any change to it is noticed.
+  it('keeps the self-closing slash at the end of the tag', () => {
     const markup = '<svg xmlns="http://www.w3.org/2000/svg" width="10"/>';
     expect(repairSvgAttributes(markup, { x: 1, y: 2, width: 3, height: 4 })).toBe(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="10"/ viewBox="1 2 3 4" height="4" ${PAR}>`
+      `<svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="1 2 3 4" height="4" ${PAR}/>`
     );
-    expect(repairSvgAttributes('<svg/>', null)).toBe(`<svg/ ${PAR}>`);
+    expect(repairSvgAttributes('<svg/>', null)).toBe(`<svg ${PAR}/>`);
+    const full = `<svg viewBox="0 0 1 1" width="1" height="1" ${PAR}/>`;
+    expect(repairSvgAttributes(full, { x: 1, y: 2, width: 3, height: 4 })).toBe(full);
   });
 });
