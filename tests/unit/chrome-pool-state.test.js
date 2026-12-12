@@ -12,10 +12,6 @@
  * Never calls acquireBrowser, createBrowser or getLaunchOptions: those launch or
  * download Chromium. The pool and wait queue therefore stay empty, so the
  * forceKillAll and shutdown tests cover only their empty-pool paths.
- *
- * Library observation (not a test failure): shutdown() never clears the timer of
- * its Promise.race timeout, so after a successful shutdown that timer stays
- * pending for timeoutMs (30000 ms by default, 5000 ms from the exit handler).
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
@@ -245,10 +241,8 @@ describe('shutdown on an empty pool', () => {
       await pool.shutdown(50);
 
       expect(onShutdown).toHaveBeenCalledTimes(1);
-      // The guardian interval is gone; the one pending timer is the uncleared
-      // Promise.race timeout of shutdown (see the file header).
-      expect(vi.getTimerCount()).toBe(1);
-      vi.advanceTimersByTime(50);
+      // The guardian interval is gone, and the Promise.race timeout is cleared on
+      // success, so no shutdown timer stays pending (it would keep the process alive).
       expect(vi.getTimerCount()).toBe(0);
 
       await pool.shutdown(50);
