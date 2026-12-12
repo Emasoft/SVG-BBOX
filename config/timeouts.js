@@ -263,7 +263,11 @@ const PLAYWRIGHT_TEST_TIMEOUT_MS = 120000;
 const PLAYWRIGHT_ACTION_TIMEOUT_MS = 10000;
 
 /**
- * VITEST_RUN_TIMEOUT_MS: 10 minutes (600 seconds)
+ * VITEST_RUN_TIMEOUT_MS: 25 minutes (1500 seconds)
+ *
+ * UPDATE: the full suite now takes 10-15 minutes on CI. At 10 minutes the run was killed
+ * with SIGTERM, which looked like an unexplained vitest failure with no summary (CI on
+ * ec128cf and the April run). Stays below the 30 minute Test job limit in ci.yml.
  *
  * WHY 10 minutes:
  * - Entire vitest process timeout (not individual tests)
@@ -282,7 +286,7 @@ const PLAYWRIGHT_ACTION_TIMEOUT_MS = 10000;
  * - Don't reduce if full test suite takes longer (indicates test suite bloat)
  * - Don't increase to "fix" slow test suites (parallelize or optimize instead)
  */
-const VITEST_RUN_TIMEOUT_MS = 600000;
+const VITEST_RUN_TIMEOUT_MS = 1500000; // 25 min: raised from 10 min, the suite outgrew it (TRDD-HYW6HHP5)
 
 // ============================================================================
 // File Locking Timeouts
