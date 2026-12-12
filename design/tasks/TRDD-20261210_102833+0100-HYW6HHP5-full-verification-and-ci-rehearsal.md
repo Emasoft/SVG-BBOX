@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-12T00:52:09+0100
+updated: 2026-12-12T19:35:02+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -112,6 +112,7 @@ From the 2026-12-11 exercise, none fixed. Items marked inferred were not run.
 13. Fixed shared /tmp file names; three of them are not cleaned up.
 14. The npm ping registry is hard-coded (line 3862).
 15. Suspected, not run: update_changelog assigns the git-cliff output under set -e, so a git-cliff failure may abort the release before the branch that treats it as non-fatal.
+- 2026-12-12 Fault 4 fixed in d401e01 (EXIT trap restores the bumped files) and fault 3 in 4c76f51 (rollback also restores CHANGELOG.md and SvgVisualBBox.min.js); both tested only in a throwaway repo, not in a real release run, ubs not run. Faults 5, 6, 7 fixed earlier (c04b05a, 66e2ccc). Fault 1 not traced. Faults 2 and 8-15 not examined. v1.4.0 was published by hand-finishing after the publish job timeout (7911caa).
 
 ## Viewbox clip diagnosis 2026-12-11
 
