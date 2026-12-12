@@ -19,7 +19,7 @@ jobs:
   publish:
     # Pinned: Playwright and the Chrome install are not proven on ubuntu-latest (26.04).
     runs-on: ubuntu-24.04
-    timeout-minutes: 15 # npm publish typically takes 2-5 min, 15 min is safe buffer
+    timeout-minutes: 60 # pre-publish unit+integration suite alone takes ~15 min on the runner; 15 cancelled the v1.4.0 run mid-tests
 
     steps:
       - name: Checkout code
