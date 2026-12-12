@@ -3340,7 +3340,10 @@ handle_exit() {
 # so the changes discarded here are the bump, not unrelated user edits.
 restore_release_package_files() {
     local FILE
-    for FILE in package.json bun.lock; do
+    # WHY the changelog and the minified build are included: the release regenerates both after the
+    # bump, so a rollback that restored only package.json and bun.lock left them staged while it
+    # reported a clean state (fault 3 in TRDD-HYW6HHP5).
+    for FILE in package.json bun.lock CHANGELOG.md SvgVisualBBox.min.js; do
         if ! git ls-files --error-unmatch "$FILE" >/dev/null 2>&1; then
             log_verbose "restore: $FILE is not tracked - skipped"
             continue
