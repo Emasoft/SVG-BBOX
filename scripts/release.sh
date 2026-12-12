@@ -3313,6 +3313,14 @@ handle_exit() {
     # Clean up temp files (always safe to do)
     rm -f /tmp/release-notes.md /tmp/lint-output.log /tmp/typecheck-output.log /tmp/test-output.log 2>/dev/null || true
 
+    # WHY: a failure after the version bump but before the bump commit is pushed (for example a
+    # failing quality check that exits directly) never reached rollback_release, so the bumped
+    # package.json and bun.lock stayed in the working tree (fault 4 in TRDD-HYW6HHP5). Restore them
+    # here; the helper only touches tracked files that differ from HEAD.
+    if [ "$EXIT_CODE" -ne 0 ] && [ "${VERSION_BUMPED:-false}" = true ] && [ "${COMMITS_PUSHED:-false}" = false ]; then
+        restore_release_package_files
+    fi
+
     # Clean up VERIFY_TEMP_DIR if it exists (from verify_post_publish_installation)
     # WHY: This ensures cleanup happens on interrupt/signal, not just explicit return paths
     if [ -n "$VERIFY_TEMP_DIR" ] && [ -d "$VERIFY_TEMP_DIR" ]; then
