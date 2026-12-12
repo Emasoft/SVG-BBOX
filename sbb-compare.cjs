@@ -1728,6 +1728,9 @@ async function renderSvgToPng(svgPath, outputPath, width, height, browser) {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
+  if (!latestCapture) {
+    throw new Error('Screenshot capture produced no data');
+  }
   fs.writeFileSync(safeOutputPath, latestCapture);
 
   await page.close();
