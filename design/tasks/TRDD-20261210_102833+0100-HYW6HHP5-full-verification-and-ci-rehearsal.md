@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-12T19:35:02+0100
+updated: 2026-12-12T21:46:37+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -113,6 +113,7 @@ From the 2026-12-11 exercise, none fixed. Items marked inferred were not run.
 14. The npm ping registry is hard-coded (line 3862).
 15. Suspected, not run: update_changelog assigns the git-cliff output under set -e, so a git-cliff failure may abort the release before the branch that treats it as non-fatal.
 - 2026-12-12 Fault 4 fixed in d401e01 (EXIT trap restores the bumped files) and fault 3 in 4c76f51 (rollback also restores CHANGELOG.md and SvgVisualBBox.min.js); both tested only in a throwaway repo, not in a real release run, ubs not run. Faults 5, 6, 7 fixed earlier (c04b05a, 66e2ccc). Fault 1 not traced. Faults 2 and 8-15 not examined. v1.4.0 was published by hand-finishing after the publish job timeout (7911caa).
+2026-12-12 read-only audit of faults 2 and 8-15 at HEAD 6fcb077 (worker report, parent re-checked tag-check call sites by tldr, unproven by a real release): 2 not a bug (fixed d401e01); 8, 9, 10, 11, 12, 13, 14 confirmed in code (8, 11, 14 low impact); 15 not a bug as called, only a wrong comment at 7616-7620. Fault 10 'local tag delete unreachable' is normal-flow only. Fault 12 local/remote v1.4.0 tag SHA mismatch: cause uncertain. Fault 13 (EXIT trap deletes the lint/typecheck/test logs the failure guidance points to) is the clearest real defect. No fix applied: each edits the release path, which only a real release exercises. Details in reports_dev/svg-bbox-plan/release/faults-audit.md (gitignored).
 
 ## Viewbox clip diagnosis 2026-12-11
 
