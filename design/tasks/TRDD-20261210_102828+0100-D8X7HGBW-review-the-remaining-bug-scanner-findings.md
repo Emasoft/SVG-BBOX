@@ -4,7 +4,7 @@ title: Review the remaining bug scanner findings
 column: todo
 status: tasked
 created: 2026-12-10T10:28:28+0100
-updated: 2026-12-12T01:47:36+0100
+updated: 2026-12-12T01:51:10+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -36,6 +36,7 @@ After the pipeline repair. Re-run ubs read-only and compare with 3 critical, 155
 
 - 2026-12-10 ubs on the whole project while workers were editing: 340 files, 1 critical (scripts/release.sh:3521 eval), 1611 warnings, 5855 info. Earlier baseline: 3 critical, 1558 warnings, 5732 info. Report reports_dev/ubs/full.txt
 - 2026-12-12 ubs on the project files only (excluded reports_dev, docs_dev, scripts_dev, tests_dev, samples_dev, .claude, .tldr, .janitor, coverage and report folders; the report shows no excluded paths), HEAD 9476695: 194 files, 0 critical, 1787 warnings, 7016 info, 415 s, report reports_dev/ubs/own-2026-12-12.txt. Baseline 2026-12-10 was 1 critical (scripts/release.sh:3521 eval), 1693 warnings on 359 files; that eval is gone. A first scan that also read my scratch copies reported 9 critical in 628 files; those came from scratch paths, not project files (the new scan has none). The warnings were not read. Still open from the card text: local in sh hooks (scripts/hooks/pre-commit and pre-push still warn SC3043 under #!/bin/sh), not fixed.
+- 2026-12-12 Correction: my note of the same day said scripts/hooks/pre-commit and pre-push still warn SC3043. I had read neither file; the SC3043 lines I saw belonged to a scratch copy. Read now: pre-commit has no local (its warnings are SC3023, a file descriptor above 9, and SC2064, a double-quoted trap; left as is). pre-push had local in show_time; fixed in the commit that follows this note's parent. The first scan's 9 critical findings were not located; they are absent from the project-files-only scan. That scan had 194 files; the 2026-12-10 baseline covered 359 with different scope.
 
 ## Notes
 
