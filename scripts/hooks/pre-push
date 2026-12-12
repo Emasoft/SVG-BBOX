@@ -55,10 +55,12 @@ print_status() {
 }
 
 show_time() {
-    local SECONDS_ELAPSED="$1"
+    # WHY no local: this file runs under #!/bin/sh, where local is not POSIX; the
+    # names below are used nowhere else in the hook, so plain variables are safe.
+    SECONDS_ELAPSED="$1"
     if [ "$SECONDS_ELAPSED" -ge 60 ]; then
-        local MINS=$((SECONDS_ELAPSED / 60))
-        local SECS=$((SECONDS_ELAPSED % 60))
+        MINS=$((SECONDS_ELAPSED / 60))
+        SECS=$((SECONDS_ELAPSED % 60))
         echo "${MINS}m ${SECS}s"
     else
         echo "${SECONDS_ELAPSED}s"
