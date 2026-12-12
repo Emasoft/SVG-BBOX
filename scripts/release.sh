@@ -25,7 +25,7 @@
 # 4. Bump version in package.json and commit
 # 5. Create git tag LOCALLY (don't push yet)
 # 6. Push commits to GitHub (tag stays local) + wait for CI
-# 7. Create GitHub Release → gh CLI pushes tag + creates release atomically
+# 7. Create GitHub Release → gh CLI creates the tag server-side + release atomically
 # 8. Tag push triggers GitHub Actions workflow
 # 9. Wait for GitHub Actions to publish to npm (prepublishOnly hook runs in CI)
 # 10. Verify npm publication
@@ -33,7 +33,7 @@
 # Why this order matters:
 # - Creating the GitHub Release BEFORE the workflow runs ensures release notes
 #   are attached to the tag when the workflow executes
-# - gh release create pushes the tag atomically with release creation
+# - gh release create creates the tag server-side atomically with release creation
 # - Avoids race condition where workflow starts before release exists
 #
 # Usage:
@@ -6375,7 +6375,7 @@ push_commits_to_github() {
     wait_for_ci_workflow "$HEAD_SHA"
 }
 
-# Create GitHub Release (this pushes the tag and triggers the workflow)
+# Create GitHub Release (this creates the tag server-side and triggers the workflow)
 create_github_release() {
     local VERSION=$1
 
@@ -7623,7 +7623,7 @@ main() {
     # WHY rollback on failure: A release without a changelog update silently ships
     #   stale [Unreleased] notes and breaks the audit trail. v1.2.0 hit exactly this
     #   bug — update_changelog logged an error but `return 0`-ed and the release
-    #   proceeded. The function now `return 1`s on real failures, so check it.
+    #   proceeded. The function currently returns 0 on git-cliff failures (only an invalid version returns 1), so this check is a guard for future changes, not a live rollback path.
     update_changelog "$NEW_VERSION" || rollback_release "$NEW_VERSION" "update-changelog"
 
     # Commit version bump
