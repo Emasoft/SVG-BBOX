@@ -4,7 +4,7 @@ title: Repair the legacy test architecture card
 column: todo
 status: tasked
 created: 2026-12-10T10:28:31+0100
-updated: 2026-12-10T10:34:43+0100
+updated: 2026-12-12T03:19:44+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: docs
@@ -26,8 +26,12 @@ trddgrep validate fails on the old card 882DEA1B (no column, no title). Run trdd
 
 ## Acceptance
 
-- [ ] trddgrep validate reports no error for that card
+- [x] trddgrep validate reports no error for that card
 
 ## Approval log
 
 - 2026-12-10T10:28:31+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes
+
+- 2026-12-12 trddgrep fix 882DEA1B added a full frontmatter (column backburner, per the tool's uncertainty rule); lint findings for that card went 8 to 2 (warnings only); trddgrep validate --min-severity error now prints no error for any card. The legacy card's own content was not reviewed.

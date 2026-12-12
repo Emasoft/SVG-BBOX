@@ -1,3 +1,21 @@
+---
+trdd-id: 882DEA1B
+title: Fast Test Architecture Redesign
+column: backburner
+created: 2026-04-29T11:37:15+0200
+updated: 2026-12-12T03:19:39+0100
+current-owner: main
+assignee: main
+priority: 3
+task-type: feature
+scope: project
+min-approval-requirement: none
+parent-trdd: null
+npt: []
+eht: []
+blocked-by: []
+implementation-commits: []
+---
 # TRDD-882dea1b — Fast Test Architecture Redesign
 
 **TRDD ID:** `882dea1b-a518-4755-a267-0aedaae886c4` **Filename:**
