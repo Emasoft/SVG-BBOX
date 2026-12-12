@@ -267,7 +267,7 @@ describe('FBF.SVG cross-runtime parity', () => {
         process.execPath,
         [
           '-e',
-          "try { require('svg-bbox').getSvgElementVisualBBoxTwoPassAggressive(); } catch (e) { console.log(e.message.includes('DOM') && e.message.includes('Puppeteer')); }"
+          "try { require('svg-bbox').getSvgElementVisualBBoxTwoPassAggressive(); } catch (e) { console.log(String(e.message.includes('DOM') && e.message.includes('Puppeteer'))); }"
         ],
         { cwd: testDir, timeout: 30000 }
       );
