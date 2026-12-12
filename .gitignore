@@ -87,6 +87,10 @@ tests/.tmp-e2e-*/
 # Development folders (never delete content, but don't commit)
 *_dev/
 
+# reports/ and design/ are PROJECT scope and git-tracked in full (owner order 2026-12-12).
+# This negation overrides the local .git/info/exclude block, which ignores reports/.
+!/reports/
+
 # Package manager locks (bun.lock is the tracked lockfile; ignore others)
 package-lock.json
 yarn.lock
