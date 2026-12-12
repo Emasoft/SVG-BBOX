@@ -3310,8 +3310,14 @@ handle_exit() {
         log_warning "Script exited with code $EXIT_CODE"
     fi
 
-    # Clean up temp files (always safe to do)
-    rm -f /tmp/release-notes.md /tmp/lint-output.log /tmp/typecheck-output.log /tmp/test-output.log 2>/dev/null || true
+    # Clean up temp files. WHY: release-notes.md is always safe to remove, but the quality-check logs
+    # must survive a failed run: the failure guidance in run_quality_checks tells the user to open
+    # /tmp/lint-output.log, /tmp/typecheck-output.log and /tmp/test-output.log, and an unconditional
+    # rm here deleted them before the user could (fault 13 in TRDD-HYW6HHP5).
+    rm -f /tmp/release-notes.md 2>/dev/null || true
+    if [ "$EXIT_CODE" -eq 0 ]; then
+        rm -f /tmp/lint-output.log /tmp/typecheck-output.log /tmp/test-output.log 2>/dev/null || true
+    fi
 
     # WHY: a failure after the version bump but before the bump commit is pushed (for example a
     # failing quality check that exits directly) never reached rollback_release, so the bumped
