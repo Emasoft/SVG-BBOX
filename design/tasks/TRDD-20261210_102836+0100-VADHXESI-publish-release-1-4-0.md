@@ -4,7 +4,7 @@ title: Publish release 1.4.0
 column: todo
 status: tasked
 created: 2026-12-10T10:28:36+0100
-updated: 2026-12-11T06:13:00+0100
+updated: 2026-12-13T01:38:18+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -37,6 +37,7 @@ After verification. Show version, changes and results; ask the user once before 
 ## Notes
 
 The publish confirmation summary must name this behaviour change: sbb-compare now exits 2 on errors (was 1), commit 7603be5. The user has not answered the proposal for it.
+2026-12-13 check of the published v1.4.0 release (published 2026-12-12T15:32:13Z, not a draft; full body saved in reports_dev/svg-bbox-plan/release-notes-v1.4.0-published.md). The notes mark four items BREAKING and name the exit-code, --scale, CDP-flag and path-rule fixes. They do not name: the puppeteer 26 limits (Chrome path in a Puppeteer config file, proxy download, unzip on Linux), the sbb-getbbox --filter dash-regex rejection, or the path rule on the exported getBBoxWithChrome and extractWithGetBBox. So the third acceptance box stays unticked, and the first box (user confirmation of the publish) stays unticked because the only evidence is the user's earlier instruction to cut a release and publish. Fix option: gh release edit v1.4.0 to append the missing items, which is the user's call because it edits a public release.
 
 ## Open items
 
