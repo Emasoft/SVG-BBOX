@@ -4,7 +4,7 @@ title: Harden and update the GitHub workflows
 column: testing
 status: tasked
 created: 2026-12-10T10:28:23+0100
-updated: 2026-12-12T00:51:58+0100
+updated: 2026-12-13T01:47:57+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -27,7 +27,8 @@ Latest action versions looked up with gh api at execution time; third-party acti
 
 ## Acceptance
 
-- [ ] CI is green on the rehearsal branch with unchanged required check names
+- [x] CI is green on the rehearsal branch with unchanged required check names
+Evidence 2026-12-13: the dispatched run 49032725440 on rehearsal/ci-check (f6e9d68) passed all eight jobs (Type Check, Build with Bun, Lint & Format, Test, Coverage, E2E on macos, ubuntu and windows). The required contexts of ruleset baseline-pr-and-checks are Build with Bun, Coverage, Lint & Format, Test and Type Check, all present under the same names. The same jobs also passed on main for 0aad521 (run 49044498849) and d56d48b (run 49046326099). The rehearsal was a manual workflow_dispatch, not a push or pull_request run.
 
 ## Approval log
 
