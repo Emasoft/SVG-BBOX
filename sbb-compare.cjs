@@ -2576,7 +2576,7 @@ async function generateHtmlReport(
       <div class="svg-panel" data-tooltip="First SVG file in comparison">
         <div class="panel-header">
           <div class="panel-title" data-tooltip="The first SVG file being compared">📄 SVG 1</div>
-          <a href="${toFileHref(svg1Relative)}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${escapeHtml(svg1Relative)}">${escapeHtml(svg1Text)}</a>
+          <a href="${toFileHref(svg1Relative)}" class="file-link" target="_blank" rel="noopener noreferrer" data-tooltip="Click to open original SVG file: ${escapeHtml(svg1Relative)}">${escapeHtml(svg1Text)}</a>
           <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${escapeHtml(svg1Modified)}</div>
         </div>
         <div class="svg-container" data-tooltip="Embedded SVG preview. Dotted border shows SVG boundaries.">
@@ -2606,7 +2606,7 @@ async function generateHtmlReport(
       <div class="svg-panel" data-tooltip="Second SVG file in comparison">
         <div class="panel-header">
           <div class="panel-title" data-tooltip="The second SVG file being compared">📄 SVG 2</div>
-          <a href="${toFileHref(svg2Relative)}" class="file-link" target="_blank" data-tooltip="Click to open original SVG file: ${escapeHtml(svg2Relative)}">${escapeHtml(svg2Text)}</a>
+          <a href="${toFileHref(svg2Relative)}" class="file-link" target="_blank" rel="noopener noreferrer" data-tooltip="Click to open original SVG file: ${escapeHtml(svg2Relative)}">${escapeHtml(svg2Text)}</a>
           <div class="file-modified" data-tooltip="File last modified timestamp from filesystem">${escapeHtml(svg2Modified)}</div>
         </div>
         <div class="svg-container" data-tooltip="Embedded SVG preview. Dotted border shows SVG boundaries.">

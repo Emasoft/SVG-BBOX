@@ -146,6 +146,27 @@ describe('sbb-compare HTML report escaping', () => {
   );
 
   it(
+    'target=_blank file links in the report open with rel="noopener noreferrer"',
+    () => {
+      // WHY: target="_blank" without rel lets the opened page reach window.opener (UBS finding on
+      // TRDD-D8X7HGBW). The two file links are the only target="_blank" anchors in the report.
+      const svg = svgDoc(
+        `width="100" height="100" viewBox="0 0 100 100"><rect x="10" y="10" width="50" height="50" fill="blue"/>`
+      );
+      const html = runAndReadReport('noopener', { 'n1.svg': svg, 'n2.svg': svg }, [
+        'n1.svg',
+        'n2.svg'
+      ]);
+
+      const blankAnchors = html.match(/<a [^>]*target="_blank"[^>]*>/g) || [];
+      expect(blankAnchors.length).toBeGreaterThanOrEqual(2);
+      for (const anchor of blankAnchors) {
+        expect(anchor).toContain('rel="noopener noreferrer"');
+      }
+    },
+    RUN_TIMEOUT_MS
+  );
+  it(
     'a hostile width attribute reaches the info panel only as a number',
     () => {
       // WHY: analyzeSvg reads width with parseFloat and viewBox from baseVal numbers,
