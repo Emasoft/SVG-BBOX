@@ -3814,35 +3814,39 @@ check_clean_working_dir() {
     log_success "Working directory is clean"
 }
 
-# Check if on main branch
+# Check if on the release branch (git.main_branch in the config, default "main")
+# WHY ${CFG_MAIN_BRANCH:-main}: the config key was read but never used here, so a repo whose release
+# branch is not "main" could never release (fault 8 in TRDD-HYW6HHP5). The remote stays "origin".
 check_main_branch() {
     log_info "Checking current branch..."
 
-    local CURRENT_BRANCH
+    local CURRENT_BRANCH MAIN_BR="${CFG_MAIN_BRANCH:-main}"
     CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-    if [ "$CURRENT_BRANCH" != "main" ]; then
+    if [ "$CURRENT_BRANCH" != "$MAIN_BR" ]; then
         error_with_guidance \
-            "Not on main branch (currently on '$CURRENT_BRANCH')" \
-            "Releases should only be made from the main branch to ensure stability and proper versioning" \
-            "Switch to main branch, or merge your changes first" \
-            "git checkout main && git merge $CURRENT_BRANCH"
+            "Not on the $MAIN_BR branch (currently on '$CURRENT_BRANCH')" \
+            "Releases should only be made from the $MAIN_BR branch to ensure stability and proper versioning" \
+            "Switch to the $MAIN_BR branch, or merge your changes first" \
+            "git checkout $MAIN_BR && git merge $CURRENT_BRANCH"
         exit 1
     fi
 
-    log_success "On main branch"
+    log_success "On the $MAIN_BR branch"
 }
 
-# CRITICAL: Check that local main is synced with remote
-# WHY: If local is behind origin/main, push will fail or create conflicts
+# CRITICAL: Check that the local release branch is synced with the remote
+# WHY: If local is behind origin/<branch>, push will fail or create conflicts
 # If local is ahead, there are unpushed commits that might interfere
 check_branch_synced() {
     log_info "Checking branch synchronization with remote..."
 
+    local MAIN_BR="${CFG_MAIN_BRANCH:-main}"
+
     # Fetch latest from remote (required to compare)
     # WHY: Without fetch, local refs might be stale
-    if ! git fetch origin main --quiet 2>/dev/null; then
+    if ! git fetch origin "$MAIN_BR" --quiet 2>/dev/null; then
         error_with_guidance \
-            "Failed to fetch from origin/main" \
+            "Failed to fetch from origin/$MAIN_BR" \
             "Cannot verify your branch is up-to-date without network access to GitHub" \
             "Check your network connection and GitHub authentication" \
             "gh auth status && ping github.com"
@@ -3851,34 +3855,34 @@ check_branch_synced() {
 
     local LOCAL_SHA REMOTE_SHA
     LOCAL_SHA=$(git rev-parse HEAD)
-    REMOTE_SHA=$(git rev-parse origin/main)
+    REMOTE_SHA=$(git rev-parse "origin/$MAIN_BR")
 
     if [ "$LOCAL_SHA" != "$REMOTE_SHA" ]; then
         # Check if we're ahead or behind
         local AHEAD BEHIND
-        AHEAD=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo "0")
-        BEHIND=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo "0")
+        AHEAD=$(git rev-list --count "origin/$MAIN_BR..HEAD" 2>/dev/null || echo "0")
+        BEHIND=$(git rev-list --count "HEAD..origin/$MAIN_BR" 2>/dev/null || echo "0")
 
         if [ "$BEHIND" -gt 0 ]; then
             error_with_guidance \
-                "Local branch is $BEHIND commit(s) BEHIND origin/main" \
-                "Someone pushed changes to main. You need to pull them before releasing to avoid conflicts" \
+                "Local branch is $BEHIND commit(s) BEHIND origin/$MAIN_BR" \
+                "Someone pushed changes to $MAIN_BR. You need to pull them before releasing to avoid conflicts" \
                 "Pull the latest changes from origin" \
-                "git pull origin main"
+                "git pull origin $MAIN_BR"
             exit 1
         fi
 
         if [ "$AHEAD" -gt 0 ]; then
             error_with_guidance \
-                "Local branch is $AHEAD commit(s) AHEAD of origin/main" \
+                "Local branch is $AHEAD commit(s) AHEAD of origin/$MAIN_BR" \
                 "You have unpushed commits. These would be included in the release without CI verification" \
                 "Either push these commits first, or reset to match origin" \
-                "git push origin main  # to include them  |  git reset --hard origin/main  # to discard"
+                "git push origin $MAIN_BR  # to include them  |  git reset --hard origin/$MAIN_BR  # to discard"
             exit 1
         fi
     fi
 
-    log_success "Local branch is in sync with origin/main"
+    log_success "Local branch is in sync with origin/$MAIN_BR"
 }
 
 # Check that required GitHub workflow files exist
@@ -6412,7 +6416,7 @@ push_commits_to_github() {
     # Use retry logic for git push (network operation)
     # WHY unquoted: retry_with_backoff runs "$@" as an argument vector (no eval),
     # so the command and each argument must be separate words.
-    if ! retry_with_backoff git push origin main; then
+    if ! retry_with_backoff git push origin "${CFG_MAIN_BRANCH:-main}"; then
         log_error "Failed to push commits after retries"
 
         # ROLLBACK: Delete local tag since we couldn't push commits
@@ -7194,9 +7198,9 @@ rollback_release() {
 
     # Reset to origin/main if commits were made locally
     # WHY: Removes version bump commit that never made it to remote
-    if git log origin/main..HEAD --oneline 2>/dev/null | grep -q "chore(release): Bump version"; then
-        log_info "  → Resetting to origin/main..."
-        git reset --hard origin/main 2>/dev/null || true
+    if git log "origin/${CFG_MAIN_BRANCH:-main}..HEAD" --oneline 2>/dev/null | grep -q "chore(release): Bump version"; then
+        log_info "  → Resetting to origin/${CFG_MAIN_BRANCH:-main}..."
+        git reset --hard "origin/${CFG_MAIN_BRANCH:-main}" 2>/dev/null || true
     fi
 
     # Restore package.json and bun.lock if modified but not committed
