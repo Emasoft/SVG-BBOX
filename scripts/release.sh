@@ -94,6 +94,7 @@ COMMITS_PUSHED=false      # Commits were pushed to remote
 VERSION_BUMPED=false      # package.json was modified
 CURRENT_TAG=""            # Store the tag name for cleanup
 PUSHED_COMMIT_SHA=""      # Store the pushed commit SHA for release creation
+BUMP_COMMIT_SHA=""        # SHA of the local version-bump commit (dropped again if the run ends before the push)
 VERBOSE=false             # Verbose mode for debugging
 VERIFY_TEMP_DIR=""        # Temp directory for post-publish verification (tracked for cleanup)
 
@@ -3327,6 +3328,11 @@ handle_exit() {
         restore_release_package_files
     fi
 
+    # WHY: same run-ends-before-push case for the bump commit itself (fault 9 in TRDD-HYW6HHP5).
+    if [ "$EXIT_CODE" -ne 0 ]; then
+        discard_unpushed_release_commit
+    fi
+
     # Clean up VERIFY_TEMP_DIR if it exists (from verify_post_publish_installation)
     # WHY: This ensures cleanup happens on interrupt/signal, not just explicit return paths
     if [ -n "$VERIFY_TEMP_DIR" ] && [ -d "$VERIFY_TEMP_DIR" ]; then
@@ -3364,6 +3370,33 @@ restore_release_package_files() {
     done
 }
 
+# Drop the local version-bump commit (and its unpushed tag) when the run ends before the push.
+# WHY: an interrupt or a failure after commit_version_bump left the commit on main; the next run
+# then stopped at check_branch_synced ("ahead of origin") until the user reset by hand (fault 9 in
+# TRDD-HYW6HHP5). Guards, all required: the commit was made by this run (BUMP_COMMIT_SHA), nothing
+# was pushed, HEAD is still exactly that commit, and its subject is the release subject. If
+# anything else was committed since, or the SHA is unknown, nothing is touched.
+discard_unpushed_release_commit() {
+    [ -n "${BUMP_COMMIT_SHA:-}" ] || return 0
+    [ "${COMMITS_PUSHED:-false}" = false ] || return 0
+    local HEAD_NOW SUBJECT
+    HEAD_NOW=$(git rev-parse HEAD 2>/dev/null) || return 0
+    [ "$HEAD_NOW" = "$BUMP_COMMIT_SHA" ] || return 0
+    SUBJECT=$(git log -1 --format=%s HEAD 2>/dev/null) || return 0
+    case "$SUBJECT" in
+        "chore(release): Bump version to "*) ;;
+        *) return 0 ;;
+    esac
+    # The local tag points at the commit being dropped; it never reached the remote.
+    if [ "${TAG_CREATED:-false}" = true ] && [ "${TAG_PUSHED:-false}" = false ] && [ -n "${CURRENT_TAG:-}" ]; then
+        git tag -d "$CURRENT_TAG" >/dev/null 2>&1 || true
+    fi
+    if git reset --hard "${BUMP_COMMIT_SHA}~1" >/dev/null 2>&1; then
+        log_info "  → Dropped the local release commit ${BUMP_COMMIT_SHA:0:9} (nothing was pushed)"
+        BUMP_COMMIT_SHA=""
+    fi
+    return 0
+}
 # Cleanup function called on interrupt - removes partial state
 cleanup_on_interrupt() {
     log_info "Cleaning up partial release state..."
@@ -3386,6 +3419,9 @@ cleanup_on_interrupt() {
     if [ "$VERSION_BUMPED" = true ] && [ "$COMMITS_PUSHED" = false ]; then
         restore_release_package_files
     fi
+
+    # If the bump commit was made locally but nothing was pushed, drop it (after the tag, which points at it)
+    discard_unpushed_release_commit
 
     # If commits were pushed but release failed, warn about orphaned state
     # WHY: User needs to know there are commits/tags on remote that may need cleanup
@@ -6287,6 +6323,10 @@ commit_version_bump() {
         return 1
     fi
 
+    # WHY: remember the bump commit so an interrupt or a failure before the push can drop it again
+    # (discard_unpushed_release_commit); without it the local commit stayed and blocked the next
+    # run with "ahead of origin" (fault 9 in TRDD-HYW6HHP5).
+    BUMP_COMMIT_SHA=$(git rev-parse HEAD 2>/dev/null) || BUMP_COMMIT_SHA=""
     log_success "Version bump committed"
 }
 
