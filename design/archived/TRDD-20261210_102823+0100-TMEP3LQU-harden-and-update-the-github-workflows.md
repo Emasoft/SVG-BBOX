@@ -1,10 +1,10 @@
 ---
 trdd-id: TMEP3LQU
 title: Harden and update the GitHub workflows
-column: testing
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T10:28:23+0100
-updated: 2026-12-13T01:47:57+0100
+updated: 2026-12-13T05:10:14+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: infra
@@ -33,6 +33,7 @@ Evidence 2026-12-13: the dispatched run 49032725440 on rehearsal/ci-check (f6e9d
 ## Approval log
 
 - 2026-12-10T10:28:23+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-13T05:10:14+0100 — COMPLETE by main-agent@svg-bbox. archived as complete (from column testing).
 
 ## Findings
 
