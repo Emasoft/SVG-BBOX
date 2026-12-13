@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-12T21:46:37+0100
+updated: 2026-12-13T03:29:44+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -120,3 +120,7 @@ From the 2026-12-11 exercise, none fixed. Items marked inferred were not run.
 Root cause: sbb-fix-viewbox.cjs 619-624 and sbb-getbbox.cjs (same helpers, v1.3.1 has them too) floor x,y and ceil width,height to 0.5 independently, so the right and bottom edges can fall short by just under 0.5 units. Measured on one file (alignment_table asset): 0.17 right, 0.10 bottom. Report reports_dev/svg-bbox-plan/viewbox-clip-report.md. Variants A, B, C each fail one of no-clip, stable, exact rects. Testing variant D (edge rounding, under --force keep an old grid edge that still covers). Apply D only if it passes the scratch checks, an independent browser render (viewbox-extent.cjs) and the covering test files, and getbbox gets a tested fix too; otherwise keep the 1.3.1 rounding, document the bound of under 0.5 units, and put it in the publish question for the user to veto. The alignment_table accuracy assertion needs rewriting either way (every variant box misses the compare tool 0.001 aspect-ratio limit, by calculation).
 Correction: the claim above that every variant box misses the 0.001 aspect-ratio limit is wrong. Variant A pass 2 (554x334) is within it. The current box and the measured first-pass boxes miss it; variant D is unmeasured. Both gated accuracy tests (alignment_table and text_to_path) have expectations that need correcting regardless of the rounding fix. getbbox candidate must also equal the viewBox of D output when run on it, or the difference gets documented. The under-0.5 bound is from rounding only, on top of the measurement's own error.
 Variant D result (reports_dev/svg-bbox-plan/viewbox-hyst-report.md): passes 2 to 4 byte-identical on both assets, the three rect fixtures byte-identical to the current tool, right and bottom cover the measured edges on every pass. One gap against the browser render: on text_to_path pass 1 the left edge -804.5 (same value the current code writes) leaves a sliver under 0.5 units outside at render scales 1 and 2 only. DECISION: apply D to fix-viewbox and plain edge rounding to getbbox, since that sliver is not made by this change. To document: getbbox run on a fix-viewbox output can differ from its viewBox by 0.5 on some edges. Covering tests must pass before commit.
+
+## Stray diff files (2026-12-13)
+
+Cause in code: sbb-compare.cjs L643 (read), L951/L1004/L2806 (by grep) default the diff path to a bare name in the working directory. 25 ignored generated files (15 _diff.png, 10 _comparison.html) were in the repo root; 14 predate 2026-12-11 and 11 are dated 12-11 or 12-12. Four postdate the fix c2b457b (2026-12-11 11:10): a_vs_b_diff.png, simple-rect_vs_simple-circle_comparison.html and two more html files; their source is unknown. sbb-compare-cdp-forward.test.js and sbb-compare-exit-codes.test.js run in a temp cwd and add nothing to the root (the first was run: no new root files). The 25 files were moved to .trashcan (24182c3 ignores it). Box stays open until the pre-push full suite run shows no new *_diff.png or *_comparison.html in the root. No CLI default change.
