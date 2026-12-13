@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-13T03:29:44+0100
+updated: 2026-12-13T04:09:50+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -124,3 +124,7 @@ Variant D result (reports_dev/svg-bbox-plan/viewbox-hyst-report.md): passes 2 to
 ## Stray diff files (2026-12-13)
 
 Cause in code: sbb-compare.cjs L643 (read), L951/L1004/L2806 (by grep) default the diff path to a bare name in the working directory. 25 ignored generated files (15 _diff.png, 10 _comparison.html) were in the repo root; 14 predate 2026-12-11 and 11 are dated 12-11 or 12-12. Four postdate the fix c2b457b (2026-12-11 11:10): a_vs_b_diff.png, simple-rect_vs_simple-circle_comparison.html and two more html files; their source is unknown. sbb-compare-cdp-forward.test.js and sbb-compare-exit-codes.test.js run in a temp cwd and add nothing to the root (the first was run: no new root files). The 25 files were moved to .trashcan (24182c3 ignores it). Box stays open until the pre-push full suite run shows no new *_diff.png or *_comparison.html in the root. No CLI default change.
+
+## CI Coverage failure on 610f5fd (2026-12-13)
+
+Run 49056802659 attempt 1: Coverage failed on tests/integration/sbb-svg2png.test.js 'should render with transparent background' (line 260, expected false to be true), on the initial run and both retries; 1001 passed, 1 failed, 115 skipped. Attempt 2 (rerun of the failed job only): all 8 jobs green. The commit changed only cards and .gitignore. Locally (Brave, macOS) the test passes. Cause unknown: not explained, not shown to be a flake. Six earlier completed main runs were green. Watch for a repeat; if it recurs, read hasTransparentPixels and the runner's Chromium version first.
