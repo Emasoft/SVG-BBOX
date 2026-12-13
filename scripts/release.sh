@@ -3601,9 +3601,23 @@ retry_with_backoff() {
     fi
 
     while [ "$RETRY_COUNT" -lt "$MAX_RETRIES" ]; do
-        if "$@"; then
+        # WHY stderr is teed to a file: a rejection (pre-push hook declined, protected branch,
+        # non-fast-forward, bad credentials) fails the same way on every attempt, and retrying a
+        # push re-ran the whole pre-push test suite three times (fault 11 in TRDD-HYW6HHP5).
+        # Stderr still streams live to the terminal, so a long hook run stays visible.
+        local ERR_FILE CMD_RC=0
+        ERR_FILE=$(mktemp "${TMPDIR:-/tmp}/release-retry-err.XXXXXX") || ERR_FILE=/dev/null
+        { "$@" 2>&1 1>&3 3>&- | tee "$ERR_FILE" >&2; CMD_RC=${PIPESTATUS[0]}; } 3>&1 || true
+        if [ "$CMD_RC" -eq 0 ]; then
+            rm -f "$ERR_FILE" 2>/dev/null || true
             return 0
         fi
+        if [ "$ERR_FILE" != /dev/null ] && grep -qiE "hook declined|\[remote rejected\]|\[rejected\]|protected branch|non-fast-forward|permission denied|authentication failed" "$ERR_FILE"; then
+            rm -f "$ERR_FILE" 2>/dev/null || true
+            log_error "Command was rejected (not a network error), not retrying: $*"
+            return 1
+        fi
+        rm -f "$ERR_FILE" 2>/dev/null || true
 
         RETRY_COUNT=$((RETRY_COUNT + 1))
         if [ "$RETRY_COUNT" -lt "$MAX_RETRIES" ]; then
