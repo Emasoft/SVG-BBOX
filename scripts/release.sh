@@ -26,7 +26,7 @@
 # 5. Create git tag LOCALLY (don't push yet)
 # 6. Push commits to GitHub (tag stays local) + wait for CI
 # 7. Create GitHub Release → gh CLI creates the tag server-side + release atomically
-# 8. Tag push triggers GitHub Actions workflow
+# 8. Release creation (GitHub creates the tag) triggers the GitHub Actions workflow
 # 9. Wait for GitHub Actions to publish to npm (prepublishOnly hook runs in CI)
 # 10. Verify npm publication
 #
@@ -3396,7 +3396,8 @@ cleanup_on_interrupt() {
             log_warning "  git push origin :refs/tags/$CURRENT_TAG  # Delete remote tag"
         fi
         if [ "$COMMITS_PUSHED" = true ]; then
-            log_warning "  git reset --hard origin/main~1 && git push --force  # Revert commits (DANGEROUS)"
+            log_warning "  git revert ${PUSHED_COMMIT_SHA:-<release-commit>} && git push origin <branch>  # Undo pushed commits with a new commit (no force-push)"
+            log_warning "  # A force-push rewrites shared history; only use it if you are sure nobody else pulled."
         fi
     fi
 
@@ -3876,7 +3877,8 @@ check_network_connectivity() {
     fi
 
     # Check npm registry
-    if ! npm ping --registry https://registry.npmjs.org 2>/dev/null; then
+    # WHY no --registry: honors .npmrc / publishConfig registries.
+    if ! npm ping 2>/dev/null; then
         log_warning "npm registry ping failed (may be normal)"
         # Not fatal - npm ping can fail even when registry is accessible
     fi
@@ -6386,7 +6388,7 @@ create_github_release() {
         return 1
     fi
 
-    log_info "Creating GitHub Release (this will push the tag and trigger workflow)..."
+    log_info "Creating GitHub Release (GitHub creates the tag on the release commit, which triggers the publish workflow)..."
 
     # Check if release already exists (idempotency)
     if gh release view "v$VERSION" >/dev/null 2>&1; then
@@ -7105,12 +7107,18 @@ rollback_release() {
 
         if [ "$COMMITS_PUSHED" = true ]; then
             log_warning "  3. Revert pushed commits (DANGEROUS - coordinate with team):"
-            log_warning "     git reset --hard origin/main~1 && git push --force"
+            log_warning "     git revert ${PUSHED_COMMIT_SHA:-<release-commit>} && git push origin <branch>   (new commit; no force-push)"
+            log_warning "     (A force-push rewrites shared history; only use it if you are sure nobody else pulled.)"
         fi
 
         log_warning "  4. Restore local state:"
-        log_warning "     git fetch origin && git reset --hard origin/main"
+        log_warning "     git fetch origin && git status -sb   (reset --hard only if you have no local work to keep)"
 
+        if [ "$TAG_PUSHED" != true ] && [ "$TAG_CREATED" = true ] && [ -n "$CURRENT_TAG" ]; then
+            # WHY: a tag that only exists locally never reached the remote; leaving it blocks the next run ("tag already exists locally")
+            log_info "  → Deleting local-only tag $CURRENT_TAG..."
+            git tag -d "$CURRENT_TAG" 2>/dev/null || true
+        fi
         exit 1
     fi
 
@@ -7635,9 +7643,9 @@ main() {
     # Push commits to GitHub (tag stays local)
     push_commits_to_github || rollback_release "$NEW_VERSION" "push-commits"
 
-    # Create GitHub Release (THIS pushes the tag and triggers the workflow)
+    # Create GitHub Release (creates the tag server-side and triggers the workflow)
     # CRITICAL: This is the correct order - Release BEFORE workflow runs
-    # gh release create will push the tag, which triggers the workflow
+    # GitHub creates the remote tag (lightweight) at the release target commit; the local annotated tag is not pushed. The remote tag triggers the workflow.
     create_github_release "$NEW_VERSION" || rollback_release "$NEW_VERSION" "create-release"
 
     # ══════════════════════════════════════════════════════════════════
