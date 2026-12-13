@@ -3612,7 +3612,13 @@ retry_with_backoff() {
             rm -f "$ERR_FILE" 2>/dev/null || true
             return 0
         fi
-        if [ "$ERR_FILE" != /dev/null ] && grep -qiE "hook declined|\[remote rejected\]|\[rejected\]|protected branch|non-fast-forward|permission denied|authentication failed" "$ERR_FILE"; then
+        # A network-looking failure is always retried; otherwise a rejection (including the generic
+        # "failed to push some refs" that a failing LOCAL pre-push hook prints, which names no hook)
+        # is final. Measured with a real push to a scratch bare remote: a failing local hook printed
+        # only the hook text and "error: failed to push some refs" and ran 3 times before this check.
+        if [ "$ERR_FILE" != /dev/null ] \
+            && ! grep -qiE "could not resolve host|unable to access|connection (timed out|reset|refused)|could not read from remote repository|early eof|rpc failed|ssl|remote end hung up|temporary failure|network is unreachable|operation timed out" "$ERR_FILE" \
+            && grep -qiE "failed to push some refs|hook declined|\[remote rejected\]|\[rejected\]|protected branch|non-fast-forward|permission denied|authentication failed" "$ERR_FILE"; then
             rm -f "$ERR_FILE" 2>/dev/null || true
             log_error "Command was rejected (not a network error), not retrying: $*"
             return 1
