@@ -1103,7 +1103,9 @@
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
 
-      ctx = canvas.getContext('2d');
+      // willReadFrequently keeps the canvas in CPU memory: it is read back once,
+      // and a GPU copy of a canvas this large costs gigabytes.
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) throw new Error('Failed to get canvas 2D context');
       ctx.clearRect(0, 0, pixelWidth, pixelHeight);
       ctx.drawImage(img, 0, 0, pixelWidth, pixelHeight);
@@ -1127,6 +1129,12 @@
     try {
       if (!ctx) throw new Error('Canvas context is null');
       imageData = ctx.getImageData(0, 0, pixelWidth, pixelHeight);
+      // Free the backing store now: up to 16384×16384 pixels per pass would
+      // otherwise stay allocated until garbage collection.
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     } catch (e) {
       // Detect specific error types for better user guidance
       const errMsg = e instanceof Error ? e.message : '';
