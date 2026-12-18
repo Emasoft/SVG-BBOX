@@ -19,7 +19,7 @@ approval-datetime: 2026-12-18T19:33:54+0100
 
 # Bounding box passes allocate canvases up to 16384 px and use gigabytes
 
-Each pass rasterizes the whole viewBox at up to 24 px per unit, clamped to 16384 px per side. Measured 2026-12-18: with GPU canvases four test files passed 8192 MB of summed RSS. Tried and rejected: willReadFrequently (drop-shadow measured up to 2.7 units tighter) and resizing the canvas after read-back (no measurable saving). Acceptance: peak memory measured before and after, and identical bbox values on the fixtures.
+Each pass rasterizes the whole viewBox at up to 24 px per unit, clamped to 16384 px per side. Measured 2026-12-18: with GPU canvases four test files exceeded 8192 MB of summed RSS (measured with the later-removed canvas resize). Tried and rejected: willReadFrequently (drop-shadow measured up to 2.7 units tighter) and resizing the canvas after read-back (no measurable saving). Acceptance: peak memory measured before and after, and identical bbox values on the fixtures.
 
 - [ ] Peak memory per bbox call measured
 - [ ] A fix lowers it with identical values on the fixtures
