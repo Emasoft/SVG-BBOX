@@ -4,7 +4,7 @@ title: SVG-BBOX v1.4.0 release readiness
 column: dev
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-11T04:42:44+0100
+updated: 2026-12-18T15:03:47+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
