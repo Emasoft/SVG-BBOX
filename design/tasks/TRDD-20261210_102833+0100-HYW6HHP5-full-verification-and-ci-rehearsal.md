@@ -133,4 +133,4 @@ Read 2026-12-13: the test passes only if some pixel has alpha below 255 (hasTran
 ## CI run 50364580830
 
 2026-12-18, head 0fc2cd5, Coverage job attempt 1: sbb-svg2png.test.js:260 'should render with transparent background' failed on the initial run and both retries (hasTransparentPixels false); 1004 passed, 1 failed, 115 skipped; peak summed RSS 16845 MB. The Test job does not show this test passing: on a push it runs test-selective against HEAD~1 only. Cause unknown.
-Attempt 2 (same commit 0fc2cd5): all 8 jobs passed, Coverage included. The transparent-background failure is therefore intermittent across runs; cause still unknown.
+Attempt 2 (same commit 0fc2cd5): only the two failed jobs were rerun (Coverage and macOS E2E) and both passed; the other six results carry over from attempt 1. The transparent-background failure is therefore intermittent across runs; cause still unknown.
