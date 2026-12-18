@@ -278,7 +278,7 @@ describe('sbb-svg2png CLI Integration Tests', () => {
       expect(
         hasTransparentPixels(png)
           ? 'transparent'
-          : `opaque: browser ${version}, pixel(0,0) alpha ${png.data[3]}`
+          : `opaque: browser ${version}, ${png.width}x${png.height}, corner RGB ${png.data.slice(0, 3).join(',')}`
       ).toBe('transparent');
     });
 
