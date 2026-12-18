@@ -47,7 +47,9 @@ export default {
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // One browser at a time: the local default (half the cores) starts that many
+  // browsers at once. Raise it for one run with --workers.
+  workers: 1,
 
   // Reporter to use
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],

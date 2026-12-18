@@ -2,22 +2,20 @@ import { defineConfig } from 'vitest/config';
 import { TEST_TIMEOUT_MS, HOOK_TIMEOUT_MS } from './config/timeouts.js';
 
 // Parallel execution configuration
-// Why 15 (was 1-10 in earlier attempts): tests/helpers/global-setup.js
-// launches ONE shared Chromium for the entire test run and exposes its
-// WS endpoint via $SBB_BROWSER_WS. Every CLI subprocess and every test
-// helper now connects to that single Chromium via puppeteer.connect()
-// instead of launching its own. Peak Chromium count = 1 regardless of
-// vitest concurrency.
+// WHY so low on a developer machine: every test file and every concurrent test
+// spawns CLI node processes (and some launch their own browser), so the shared
+// Chromium of tests/helpers/global-setup.js is only part of the memory used.
+// Unbounded local runs (one worker per core, 15 concurrent tests) filled the
+// RAM of a 64 GB machine on 2026-12-12. CI runners are throwaway and keep the
+// higher values. tests/helpers/memory-guard.js enforces the RAM ceiling.
 //
-// With one Chromium handling all tabs, GPU/IPC saturation is impossible
-// and concurrency is bounded only by RAM and tab count. Each tab is
-// ~50-100MB (vs 300-500MB per browser), and Chromium routinely handles
-// 50+ tabs. Concurrency 15 = 15 simultaneous tabs in the shared
-// Chromium = ~1.5GB RAM ceiling, well within macOS/Linux/Windows limits.
-//
-// Override via VITEST_MAX_CONCURRENT_TESTS env var (e.g., 1 for
-// deterministic single-thread debugging, 30 for high-spec CI runners).
-const MAX_CONCURRENT_TESTS = parseInt(process.env.VITEST_MAX_CONCURRENT_TESTS || '15', 10);
+// Override with VITEST_MAX_WORKERS (read by vitest itself) and
+// VITEST_MAX_CONCURRENT_TESTS.
+const MAX_CONCURRENT_TESTS = parseInt(
+  process.env.VITEST_MAX_CONCURRENT_TESTS || (process.env.CI ? '15' : '2'),
+  10
+);
+const LOCAL_PARALLELISM = 2;
 
 // Generate timestamped log filename for test output
 // Format: tests/logs/vitest-YYYY-MM-DD-HH-MM-SS.log
@@ -51,6 +49,9 @@ export default defineConfig({
     // Only server-side code (CLI tools, security utils) is covered.
     coverage: {
       provider: 'v8',
+      // Coverage files converted at once. Spread, not `undefined`: an explicit
+      // undefined would replace vitest's default in CI.
+      ...(process.env.CI ? {} : { processingConcurrency: LOCAL_PARALLELISM }),
       reporter: ['text', 'json', 'html', 'lcov'],
       include: ['lib/**/*.cjs', 'sbb-*.cjs'],
       exclude: [
@@ -115,6 +116,9 @@ export default defineConfig({
 
     // Max concurrent tests
     maxConcurrency: MAX_CONCURRENT_TESTS,
+
+    // Test files run at once (vitest's default is one per core, minus one)
+    ...(process.env.CI ? {} : { maxWorkers: LOCAL_PARALLELISM }),
 
     // Retry failed tests — 2 retries (3 total attempts) everywhere.
     // WHY: A handful of integration tests depend on Puppeteer browser-pool

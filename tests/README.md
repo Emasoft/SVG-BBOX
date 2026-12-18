@@ -359,8 +359,11 @@ describe('My CLI Tool', () => {
 
 ## Performance
 
-- **Parallel execution:** Tests run in parallel (configurable in
-  `vitest.config.js`)
+- **Parallel execution:** 2 test files and 2 concurrent tests on a developer
+  machine, more in CI (`vitest.config.js`). Override with
+  `VITEST_MAX_WORKERS` and `VITEST_MAX_CONCURRENT_TESTS`
+- **Memory cap:** the run is killed when its processes pass 4096 MB of RAM in
+  total (`SBB_TEST_MEM_MB`, sampled every second; not in CI or on Windows)
 - **Browser reuse:** Shared browser instance across tests
 - **Fixture caching:** SVG files loaded once
 - **Timeout:** 30 minutes per test (browser operations can be slow)

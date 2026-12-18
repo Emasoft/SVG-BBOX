@@ -40,6 +40,7 @@ import puppeteer from 'puppeteer';
 import { ensureBrowserSync, findBrowser } from '../../lib/ensure-browser.cjs';
 import { reapBrowserGroupOnExit } from '../../lib/puppeteer-utils.cjs';
 import { PROTOCOL_TIMEOUT_MS } from '../../config/timeouts.js';
+import { startMemoryGuard } from './memory-guard.js';
 
 /**
  * Cross-platform Chromium launch arguments.
@@ -84,6 +85,12 @@ let sharedBrowser = null;
  */
 export default async function globalSetup() {
   const startTime = Date.now();
+
+  // RAM ceiling for the whole run (all test processes and browsers together).
+  // WHY 4 GB local: an uncapped run made the developer machine unresponsive.
+  // CI runners are throwaway: there the guard only reports the peak.
+  const capMb = Number(process.env.SBB_TEST_MEM_MB) || (process.env.CI ? Infinity : 4096);
+  const memoryGuard = startMemoryGuard({ capMb });
 
   // Download Puppeteer's Chrome only when no Chromium-family browser is
   // installed (no-op otherwise, and with SVG_BBOX_SKIP_BROWSER_DOWNLOAD=1).
@@ -145,5 +152,7 @@ export default async function globalSetup() {
     }
     delete process.env.SBB_BROWSER_WS;
     delete process.env.SVG_BBOX_NO_OPEN;
+    const { peakMb } = memoryGuard.stop();
+    console.log(`[global-setup] Peak test memory: ${peakMb} MB (cap ${capMb} MB)`);
   };
 }
