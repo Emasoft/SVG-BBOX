@@ -131,7 +131,7 @@ The `package.json` scripts used during development:
 | `bun run typecheck`        | `tsc --noEmit`                   |
 | `bun run docs:audit`       | `node scripts/docs-audit.cjs`    |
 
-On a developer machine vitest runs 2 test files at a time, and the run is killed
+On a developer machine vitest runs 1 test file at a time, and the run is killed
 when its processes pass 4096 MB of RAM in total (`SBB_TEST_MEM_MB` changes the
 cap). CI runs without the cap.
 

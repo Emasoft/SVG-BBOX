@@ -359,9 +359,8 @@ describe('My CLI Tool', () => {
 
 ## Performance
 
-- **Parallel execution:** 2 test files at a time on a developer machine,
-  vitest's default in CI (`vitest.config.js`). Override with
-  `VITEST_MAX_WORKERS`
+- **Parallel execution:** 1 test file at a time on a developer machine, vitest's
+  default in CI (`vitest.config.js`). Override with `VITEST_MAX_WORKERS`
 - **Memory cap:** the run is killed when its processes pass 4096 MB of RAM in
   total (`SBB_TEST_MEM_MB`, sampled every second; not in CI or on Windows)
 - **Browser reuse:** Shared browser instance across tests
