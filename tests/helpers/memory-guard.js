@@ -72,6 +72,34 @@ export function descendantsOf(rows, rootPid) {
 }
 
 /**
+ * The largest of `pids`, one line each with memory and command, for the kill
+ * message and the leftover report. Best effort: it must never stop a kill.
+ *
+ * @param {Set<number>} pids
+ * @returns {string}
+ */
+function describeProcesses(pids) {
+  try {
+    const listing = execFileSync('ps', ['-A', '-o', 'pid=,rss=,command='], PS_OPTIONS);
+    const found = [];
+    for (const line of listing.split('\n')) {
+      const match = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/);
+      if (match && pids.has(Number(match[1]))) {
+        const type = match[3].match(/--type=\S+/)?.[0] ?? '';
+        found.push({ mb: Math.round(Number(match[2]) / 1024), command: match[3], type });
+      }
+    }
+    return found
+      .sort((a, b) => b.mb - a.mb)
+      .slice(0, 8)
+      .map((p) => `  ${p.mb} MB ${p.type} ${p.command.slice(0, 160)}`)
+      .join('\n');
+  } catch {
+    return '  (ps failed)';
+  }
+}
+
+/**
  * Start sampling the process tree under `rootPid`.
  *
  * A process seen once stays tracked (pid + start time), so a browser helper
@@ -135,7 +163,8 @@ export function startMemoryGuard({ capMb, rootPid = process.pid, intervalMs = 10
     fs.writeSync(
       2,
       `\n[memory-guard] test processes use ${usedMb} MB, over the ${capMb} MB cap ` +
-        '(SBB_TEST_MEM_MB). Killing the test run.\n'
+        '(SBB_TEST_MEM_MB). Killing the test run. Largest processes:\n' +
+        `${describeProcesses(new Set([rootPid, ...tracked.keys()]))}\n`
     );
     killTree();
     kill(rootPid);
@@ -193,10 +222,16 @@ export function startMemoryGuard({ capMb, rootPid = process.pid, intervalMs = 10
       try {
         const rows = parsePs(execFileSync('ps', PS_ARGS, PS_OPTIONS));
         const attached = new Set(descendantsOf(rows, rootPid).map((row) => row.pid));
-        for (const row of rows) {
-          if (!attached.has(row.pid) && tracked.get(row.pid) === row.started) {
-            kill(row.pid);
-          }
+        const orphans = rows
+          .filter((row) => !attached.has(row.pid) && tracked.get(row.pid) === row.started)
+          .map((row) => row.pid);
+        if (orphans.length > 0) {
+          // Reported, not only killed: an orphan is a leak in a test or a tool
+          console.warn(
+            `[memory-guard] killing ${orphans.length} leftover process(es):\n` +
+              describeProcesses(new Set(orphans))
+          );
+          orphans.forEach(kill);
         }
       } catch (error) {
         console.warn('[memory-guard] could not list leftover processes:', error);
