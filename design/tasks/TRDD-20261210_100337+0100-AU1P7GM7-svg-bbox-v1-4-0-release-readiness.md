@@ -21,7 +21,11 @@ eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQU
 
 # SVG-BBOX v1.4.0 release readiness
 
-## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-12-10
+## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-12-18
+
+- 2026-12-18 (supersedes every NEXT below): 1.4.0 is published on GitHub and npm from commit 7911caa (npm gitHead, attestations). The local tag v1.4.0 is stale at 652309e, the ancestor whose publish run was cancelled. Issues 5 to 12 are closed, no open Dependabot alert.
+- Not in any release: the sbb-getbbox, chrome-pool, sbb-compare and timeouts changes and package.json. Test memory caps committed locally, unpushed.
+- NEXT: ask the user to run the full suite under the 4096 MB cap and push; then ask ready to publish v1.4.1. Then close VADHXESI, HYW6HHP5 and the other open cards with evidence.
 
 - Plan approved by the user on 2026-12-10. Execution started at Phase 0.
 - Done: interrupted tree restored (stray svg-bbox self-dependency removed, fixture restored). Backup: reports_dev/svg-bbox-plan/interrupted-tree.patch (gitignored).
