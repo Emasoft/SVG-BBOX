@@ -260,17 +260,26 @@ describe('sbb-svg2png CLI Integration Tests', () => {
       const png = await parsePng(pngPath);
       // Diagnostic for an intermittent CI-only opaque PNG (TRDD-HYW6HHP5): name the
       // browser that rendered it and the corner alpha in the failure message.
-      const browser = await puppeteer.connect({
-        browserWSEndpoint: process.env.SBB_BROWSER_WS
-      });
-      const version = await browser.version();
-      await browser.disconnect();
-      // toMatchObject prints every field when it fails.
-      expect({
-        transparent: hasTransparentPixels(png),
-        browser: version,
-        cornerAlpha: png.data[3]
-      }).toMatchObject({ transparent: true });
+      // A failed lookup must not hide the transparency failure.
+      let version = 'unknown';
+      try {
+        const browser = await puppeteer.connect({
+          browserWSEndpoint: process.env.SBB_BROWSER_WS
+        });
+        try {
+          version = await browser.version();
+        } finally {
+          await browser.disconnect();
+        }
+      } catch (error) {
+        version = `unknown (${error.message})`;
+      }
+      // One string, because Vitest elides object fields that are not compared.
+      expect(
+        hasTransparentPixels(png)
+          ? 'transparent'
+          : `opaque: browser ${version}, pixel(0,0) alpha ${png.data[3]}`
+      ).toBe('transparent');
     });
 
     it('should render with white background (default)', async () => {
