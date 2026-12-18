@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-18T20:58:18+0100
+updated: 2026-12-18T21:13:13+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -93,6 +93,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - CORRECTION to the two viewbox entries above: the limit for alignment_table is 5 percent (test line 195), not 15, so the 5.75 percent measured (own render, channel difference over 8 of 255) fails it. text_to_path is explained: the test expects over 50 percent difference and only its exit-status assertion is wrong. alignment_table is OPEN, waiting for the user: the test comment expects a rebuilt origin of -0.004,-0.001, fix-viewbox now writes -0.5,-0.5 and height 334 for an original of -0.084,-0.146 and 333.75, also on 1.3.1; sbb-compare then aborts on aspect ratio (0.00124 over 0.001). Question: accept this half-unit looseness for the release, or investigate the bbox precision first. The render script is now reports_dev/svg-bbox-plan/viewbox-inkcheck.cjs.
 - BUG found 2026-12-11, replacing the words half-unit looseness above: fix-viewbox --force CLIPS the alignment_table drawing. Browser-only render at 10 px per unit (reports_dev/svg-bbox-plan/viewbox-extent.cjs): the drawing spans x 0 to 553.2 and y 0 to 333.6, the rebuilt viewBox ends at 553.0 and 333.5, so 0.2 units are cut on the right and 0.1 at the bottom, while 0.5 of empty margin is added left and top. The 1.3.1 release writes the same viewBox. Root cause not yet found.
 - The 0.2 and 0.1 unit clipping figures are upper bounds (the render has 0.1 unit pixels and takes the outer edge of the last painted one). If the cause turns out not small and safe to fix, the user decides whether to release with it.
+2026-12-18: git uses core.hooksPath = ~/.config/git/hooks (set in the user's global git config), so .git/hooks/pre-push never runs. The ticked box about replacing its audit step has no effect, and no push or release.sh run gets a local test or audit gate from it.
 
 ## release.sh faults
 
