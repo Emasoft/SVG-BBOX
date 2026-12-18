@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-13T04:38:13+0100
+updated: 2026-12-18T21:13:13+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -93,6 +93,7 @@ Order: land every code change first (dependency cards, scanner review, the code 
 - CORRECTION to the two viewbox entries above: the limit for alignment_table is 5 percent (test line 195), not 15, so the 5.75 percent measured (own render, channel difference over 8 of 255) fails it. text_to_path is explained: the test expects over 50 percent difference and only its exit-status assertion is wrong. alignment_table is OPEN, waiting for the user: the test comment expects a rebuilt origin of -0.004,-0.001, fix-viewbox now writes -0.5,-0.5 and height 334 for an original of -0.084,-0.146 and 333.75, also on 1.3.1; sbb-compare then aborts on aspect ratio (0.00124 over 0.001). Question: accept this half-unit looseness for the release, or investigate the bbox precision first. The render script is now reports_dev/svg-bbox-plan/viewbox-inkcheck.cjs.
 - BUG found 2026-12-11, replacing the words half-unit looseness above: fix-viewbox --force CLIPS the alignment_table drawing. Browser-only render at 10 px per unit (reports_dev/svg-bbox-plan/viewbox-extent.cjs): the drawing spans x 0 to 553.2 and y 0 to 333.6, the rebuilt viewBox ends at 553.0 and 333.5, so 0.2 units are cut on the right and 0.1 at the bottom, while 0.5 of empty margin is added left and top. The 1.3.1 release writes the same viewBox. Root cause not yet found.
 - The 0.2 and 0.1 unit clipping figures are upper bounds (the render has 0.1 unit pixels and takes the outer edge of the last painted one). If the cause turns out not small and safe to fix, the user decides whether to release with it.
+2026-12-18: git uses core.hooksPath = ~/.config/git/hooks (set in the user's global git config), so .git/hooks/pre-push never runs. The ticked box about replacing its audit step has no effect, and no push or release.sh run gets a local test or audit gate from it.
 
 ## release.sh faults
 
@@ -129,3 +130,12 @@ Cause in code: sbb-compare.cjs L643 (read), L951/L1004/L2806 (by grep) default t
 
 Run 49056802659 attempt 1: Coverage failed on tests/integration/sbb-svg2png.test.js 'should render with transparent background' (line 260, expected false to be true), on the initial run and both retries; 1001 passed, 1 failed, 115 skipped. Attempt 2 (rerun of the failed job only): all 8 jobs green. The commit changed only cards and .gitignore. Locally (Brave, macOS) the test passes. Cause unknown: not explained, not shown to be a flake. Six earlier completed main runs were green. Watch for a repeat; if it recurs, read hasTransparentPixels and the runner's Chromium version first.
 Read 2026-12-13: the test passes only if some pixel has alpha below 255 (hasTransparentPixels, sbb-svg2png.test.js L54-60); sbb-svg2png.cjs makes the PNG transparent only through screenshot omitBackground (L1041-1048, L1466). So the failing runs returned a fully opaque PNG, i.e. the browser ignored omitBackground in the Coverage job; why is still unknown (not reproduced locally with Brave on macOS). Next step if it repeats: log the runner Chromium version and the alpha of pixel (0,0) in the test.
+
+## CI run 50364580830
+
+2026-12-18, head 0fc2cd5, Coverage job attempt 1: sbb-svg2png.test.js:260 'should render with transparent background' failed on the initial run and both retries (hasTransparentPixels false); 1004 passed, 1 failed, 115 skipped; peak summed RSS 16845 MB. The Test job does not show this test passing: on a push it runs test-selective against HEAD~1 only. Cause unknown.
+Attempt 2 (same commit 0fc2cd5): only the two failed jobs were rerun (Coverage and macOS E2E) and both passed; the other six results carry over from attempt 1. The transparent-background failure is therefore intermittent across runs; cause still unknown.
+
+## Rollback rehearsal 2026-12-18
+
+Throwaway clone, checks stubbed, --no-strict: failures at the release commit and at tag creation restored package.json (1.4.0 to 1.4.1 and back), CHANGELOG.md and min.js, with no tag or commit left and origin unchanged. bun.lock restore not exercised. Successful tag and push paths not exercised. Evidence: reports_dev/release-rehearsal/20261218_205402+0100-rollback.md

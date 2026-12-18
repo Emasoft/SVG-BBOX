@@ -4,7 +4,7 @@ title: SVG-BBOX v1.4.0 release readiness
 column: backburner
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-18T19:48:45+0100
+updated: 2026-12-18T19:50:55+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -25,7 +25,7 @@ eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQU
 
 - 2026-12-18 (supersedes every NEXT below): 1.4.0 is published on GitHub and npm from commit 7911caa (npm gitHead, attestations). The local v1.4.0 tag was moved from 652309e to 7911caa; the old annotated tag object 80c2153 is kept at refs/backup/v1.4.0-local. Issues 5 to 12 are closed, no open Dependabot alert. The user approved on 2026-12-18: full suite under the 4096 MB cap, then, only if it passes, release.sh patch --yes (1.4.1). User answer 2026-12-18, verbatim: "Push, check CI (Recommended)". Pushed 39c58c9; CI passed all 8 jobs on it. 39c58c9 kept the canvas on the CPU, which measured the drop-shadow fixture up to 2.7 units tighter; reverted (72892ad, 8b995f4), so the minified bundle is identical to 1.4.0. The test browser now keeps canvases off the GPU (36c5e09, SBB_TEST_GPU=1 undoes it).
 - Not in any release: the sbb-getbbox and sbb-compare link fixes, release-script fixes, dev dependencies and test changes. Commits after 39c58c9 are unpushed and have not run in CI.
-- 2026-12-18 single full run killed by the 4096 MB cap (4383 MB, exit 137). User answer, verbatim: "Stop, no release (Recommended)". Nothing further is pushed or published. NEXT: none until the user asks.
+- 2026-12-18 single full run killed by the 4096 MB cap (4383 MB, exit 137). User answer, verbatim: "Stop, no release (Recommended)". Nothing further is pushed or published. NEXT: none until the user asks. Later the same day, user answer, verbatim: "Push and check CI (Recommended)". Pushed main at 0fc2cd5, no publish.
 
 - Plan approved by the user on 2026-12-10. Execution started at Phase 0.
 - Done: interrupted tree restored (stray svg-bbox self-dependency removed, fixture restored). Backup: reports_dev/svg-bbox-plan/interrupted-tree.patch (gitignored).
