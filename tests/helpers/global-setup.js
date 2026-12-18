@@ -69,7 +69,11 @@ const CROSS_PLATFORM_BROWSER_ARGS = [
   '--disable-translate',
   '--metrics-recording-only',
   '--mute-audio',
-  '--no-first-run'
+  '--no-first-run',
+  // Canvases in normal memory: GPU copies of the library's large canvases took
+  // test runs past the RAM cap. Headless Linux CI has no GPU either. The library
+  // itself keeps the GPU; SBB_TEST_GPU=1 makes the tests use it too.
+  ...(process.env.SBB_TEST_GPU === '1' ? [] : ['--disable-accelerated-2d-canvas'])
 ];
 
 /**
