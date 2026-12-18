@@ -1,10 +1,10 @@
 ---
 trdd-id: AU1P7GM7
 title: SVG-BBOX v1.4.0 release readiness
-column: dev
+column: backburner
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-18T19:33:18+0100
+updated: 2026-12-18T19:48:45+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -65,3 +65,4 @@ eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQU
 ## Approval log
 
 - 2026-12-10T10:03:37+0100 — MANDATE issued by main-agent@svg-bbox (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-18T19:48:44+0100 — column → backburner by main-agent@svg-bbox.
