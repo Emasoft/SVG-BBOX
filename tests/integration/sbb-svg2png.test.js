@@ -22,6 +22,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { PNG } from 'pngjs';
+import puppeteer from 'puppeteer';
 import { CLI_TIMEOUT_MS } from '../../config/timeouts.js';
 
 const execFileAsync = promisify(execFile);
@@ -257,7 +258,19 @@ describe('sbb-svg2png CLI Integration Tests', () => {
       );
 
       const png = await parsePng(pngPath);
-      expect(hasTransparentPixels(png)).toBe(true);
+      // Diagnostic for an intermittent CI-only opaque PNG (TRDD-HYW6HHP5): name the
+      // browser that rendered it and the corner alpha in the failure message.
+      const browser = await puppeteer.connect({
+        browserWSEndpoint: process.env.SBB_BROWSER_WS
+      });
+      const version = await browser.version();
+      await browser.disconnect();
+      // toMatchObject prints every field when it fails.
+      expect({
+        transparent: hasTransparentPixels(png),
+        browser: version,
+        cornerAlpha: png.data[3]
+      }).toMatchObject({ transparent: true });
     });
 
     it('should render with white background (default)', async () => {
