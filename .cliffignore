@@ -1,0 +1,5 @@
+# Commits git-cliff leaves out of CHANGELOG.md: a canvas change and its two
+# reversals in one unreleased range, which net to nothing but a comment.
+89b89b6c8f99ca380060de1d49c76b9986956c2c
+72892adc7f1870a297240ec451c6a136f0f97e0a
+8b995f48b50aa3520ab300aebad750c063022d9a
