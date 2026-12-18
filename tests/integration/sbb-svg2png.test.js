@@ -258,28 +258,27 @@ describe('sbb-svg2png CLI Integration Tests', () => {
       );
 
       const png = await parsePng(pngPath);
-      // Diagnostic for an intermittent CI-only opaque PNG (TRDD-HYW6HHP5): name the
-      // browser that rendered it and the corner alpha in the failure message.
-      // A failed lookup must not hide the transparency failure.
-      let version = 'unknown';
-      try {
-        const browser = await puppeteer.connect({
-          browserWSEndpoint: process.env.SBB_BROWSER_WS
-        });
+      // Diagnostic for an intermittent CI-only opaque PNG (TRDD-HYW6HHP5). The
+      // browser lookup runs only on a failing run, so it cannot fail a passing one.
+      let result = 'transparent';
+      if (!hasTransparentPixels(png)) {
+        let version = 'unknown';
         try {
-          version = await browser.version();
-        } finally {
-          await browser.disconnect();
+          const browser = await puppeteer.connect({
+            browserWSEndpoint: process.env.SBB_BROWSER_WS
+          });
+          try {
+            version = await browser.version();
+          } finally {
+            await browser.disconnect();
+          }
+        } catch (error) {
+          version = `unknown (${error.message})`;
         }
-      } catch (error) {
-        version = `unknown (${error.message})`;
+        const rgb = [png.data[0], png.data[1], png.data[2]].join(',');
+        result = `opaque: browser ${version}, ${png.width}x${png.height}, corner RGB ${rgb}`;
       }
-      // One string, because Vitest elides object fields that are not compared.
-      expect(
-        hasTransparentPixels(png)
-          ? 'transparent'
-          : `opaque: browser ${version}, ${png.width}x${png.height}, corner RGB ${png.data.slice(0, 3).join(',')}`
-      ).toBe('transparent');
+      expect(result).toBe('transparent');
     });
 
     it('should render with white background (default)', async () => {
