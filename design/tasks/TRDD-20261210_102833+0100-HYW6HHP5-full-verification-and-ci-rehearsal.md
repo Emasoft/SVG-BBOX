@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-18T20:20:11+0100
+updated: 2026-12-18T20:26:37+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -133,3 +133,4 @@ Read 2026-12-13: the test passes only if some pixel has alpha below 255 (hasTran
 ## CI run 50364580830
 
 2026-12-18, head 0fc2cd5, Coverage job attempt 1: sbb-svg2png.test.js:260 'should render with transparent background' failed on the initial run and both retries (hasTransparentPixels false); 1004 passed, 1 failed, 115 skipped; peak summed RSS 16845 MB. The Test job does not show this test passing: on a push it runs test-selective against HEAD~1 only. Cause unknown.
+Attempt 2 (same commit 0fc2cd5): all 8 jobs passed, Coverage included. The transparent-background failure is therefore intermittent across runs; cause still unknown.
