@@ -45,11 +45,12 @@ ci:
   platforms: github
   workflow:
     name: CI
-    timeout_seconds: 900
+    # CI runs took 14 to 36 minutes; a shorter wait rolls back a good release
+    timeout_seconds: 3600
     poll_interval_seconds: 10
   publish:
     name: Publish to npm
-    timeout_seconds: 900
+    timeout_seconds: 3600
     poll_interval_seconds: 10
 npm:
   registry: https://registry.npmjs.org
@@ -62,7 +63,7 @@ timeouts:
   git_operations: 30
   npm_operations: 60
   test_execution: 600
-  ci_workflow: 900
+  ci_workflow: 3600
   publish_workflow: 900
   npm_propagation: 300
 safety:

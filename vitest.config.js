@@ -2,20 +2,16 @@ import { defineConfig } from 'vitest/config';
 import { TEST_TIMEOUT_MS, HOOK_TIMEOUT_MS } from './config/timeouts.js';
 
 // Parallel execution configuration
-// WHY so low on a developer machine: every test file and every concurrent test
-// spawns CLI node processes (and some launch their own browser), so the shared
-// Chromium of tests/helpers/global-setup.js is only part of the memory used.
-// The user reported that local test runs filled the RAM of a 64 GB machine;
-// unbounded parallelism (one worker per core, 15 concurrent tests) is the
-// likely cause, not a proven one. CI runners are throwaway and keep the higher
-// values. tests/helpers/memory-guard.js enforces the RAM ceiling.
+// WHY 2 test files at once on a developer machine: every test file spawns CLI
+// node processes and some launch their own browser, on top of the shared
+// Chromium of tests/helpers/global-setup.js. Local test runs once exhausted a
+// developer machine's RAM; the cause is not proven. CI runners are throwaway
+// and keep vitest's default. tests/helpers/memory-guard.js enforces the RAM
+// ceiling.
 //
-// Override with VITEST_MAX_WORKERS (read by vitest itself) and
-// VITEST_MAX_CONCURRENT_TESTS.
-const MAX_CONCURRENT_TESTS = parseInt(
-  process.env.VITEST_MAX_CONCURRENT_TESTS || (process.env.CI ? '15' : '2'),
-  10
-);
+// Override with VITEST_MAX_WORKERS (read by vitest itself). maxConcurrency only
+// applies to it.concurrent tests, which the suite does not use.
+const MAX_CONCURRENT_TESTS = parseInt(process.env.VITEST_MAX_CONCURRENT_TESTS || '15', 10);
 const LOCAL_PARALLELISM = 2;
 
 // Generate timestamped log filename for test output

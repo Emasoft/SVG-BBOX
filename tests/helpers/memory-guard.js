@@ -1,10 +1,10 @@
 /**
  * Memory guard for the vitest run.
  *
- * WHY: the user reported that local test runs filled the RAM of a 64 GB machine
- * and made it unresponsive. Worker caps alone do not bound memory: every test
- * can spawn CLI node processes and browsers. The guard samples the whole process
- * tree of the run and kills it when the summed RSS passes the cap.
+ * WHY: local test runs once exhausted a developer machine's RAM and made it
+ * unresponsive (cause not proven). Worker caps alone do not bound memory: every
+ * test can spawn CLI node processes and browsers. The guard samples the whole
+ * process tree of the run and kills it when the summed RSS passes the cap.
  *
  * Limits: sampled (a fast allocation can overshoot between two samples), a page
  * shared by several processes is counted in each of them (the sum overstates),
@@ -159,13 +159,18 @@ export function startMemoryGuard({ capMb, rootPid = process.pid, intervalMs = 10
   };
 
   const defaultOnExceed = (/** @type {number} */ usedMb) => {
-    // writeSync: the message must be out before this process kills itself
-    fs.writeSync(
-      2,
-      `\n[memory-guard] test processes use ${usedMb} MB, over the ${capMb} MB cap ` +
-        '(SBB_TEST_MEM_MB). Killing the test run. Largest processes:\n' +
-        `${describeProcesses(new Set([rootPid, ...tracked.keys()]))}\n`
-    );
+    // writeSync: the message must be out before this process kills itself. A
+    // closed stderr throws (EPIPE) and must not skip the kill.
+    try {
+      fs.writeSync(
+        2,
+        `\n[memory-guard] test processes use ${usedMb} MB, over the ${capMb} MB cap ` +
+          '(SBB_TEST_MEM_MB). Killing the test run. Largest processes:\n' +
+          `${describeProcesses(new Set([rootPid, ...tracked.keys()]))}\n`
+      );
+    } catch {
+      // Nobody is reading; kill anyway
+    }
     killTree();
     kill(rootPid);
   };
