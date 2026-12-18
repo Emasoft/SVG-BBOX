@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-18T20:26:37+0100
+updated: 2026-12-18T20:58:18+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -134,3 +134,7 @@ Read 2026-12-13: the test passes only if some pixel has alpha below 255 (hasTran
 
 2026-12-18, head 0fc2cd5, Coverage job attempt 1: sbb-svg2png.test.js:260 'should render with transparent background' failed on the initial run and both retries (hasTransparentPixels false); 1004 passed, 1 failed, 115 skipped; peak summed RSS 16845 MB. The Test job does not show this test passing: on a push it runs test-selective against HEAD~1 only. Cause unknown.
 Attempt 2 (same commit 0fc2cd5): only the two failed jobs were rerun (Coverage and macOS E2E) and both passed; the other six results carry over from attempt 1. The transparent-background failure is therefore intermittent across runs; cause still unknown.
+
+## Rollback rehearsal 2026-12-18
+
+Throwaway clone, checks stubbed, --no-strict: failures at the release commit and at tag creation restored package.json (1.4.0 to 1.4.1 and back), CHANGELOG.md and min.js, with no tag or commit left and origin unchanged. bun.lock restore not exercised. Successful tag and push paths not exercised. Evidence: reports_dev/release-rehearsal/20261218_205402+0100-rollback.md
