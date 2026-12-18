@@ -133,7 +133,8 @@ The `package.json` scripts used during development:
 
 On a developer machine vitest runs 1 test file at a time, and the run is killed
 when its processes pass 4096 MB of RAM in total (`SBB_TEST_MEM_MB` changes the
-cap). CI runs without the cap.
+cap). CI runs without the cap. The tests' shared browser keeps canvases in
+normal memory; `SBB_TEST_GPU=1` makes it use the GPU, as users' browsers do.
 
 See [tests/README.md](tests/README.md) for the test layout.
 

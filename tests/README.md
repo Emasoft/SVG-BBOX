@@ -363,6 +363,8 @@ describe('My CLI Tool', () => {
   default in CI (`vitest.config.js`). Override with `VITEST_MAX_WORKERS`
 - **Memory cap:** the run is killed when its processes pass 4096 MB of RAM in
   total (`SBB_TEST_MEM_MB`, sampled every second; not in CI or on Windows)
+- **Canvas in tests:** the shared browser keeps canvases in normal memory to
+  stay under the cap. `SBB_TEST_GPU=1` uses the GPU, as users' browsers do
 - **Browser reuse:** Shared browser instance across tests
 - **Fixture caching:** SVG files loaded once
 - **Timeout:** 30 minutes per test (browser operations can be slow)
