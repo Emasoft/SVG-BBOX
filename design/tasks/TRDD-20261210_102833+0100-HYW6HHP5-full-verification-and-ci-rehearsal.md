@@ -4,7 +4,7 @@ title: Full verification and CI rehearsal
 column: todo
 status: tasked
 created: 2026-12-10T10:28:33+0100
-updated: 2026-12-13T04:38:13+0100
+updated: 2026-12-18T20:20:11+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: audit
@@ -129,3 +129,7 @@ Cause in code: sbb-compare.cjs L643 (read), L951/L1004/L2806 (by grep) default t
 
 Run 49056802659 attempt 1: Coverage failed on tests/integration/sbb-svg2png.test.js 'should render with transparent background' (line 260, expected false to be true), on the initial run and both retries; 1001 passed, 1 failed, 115 skipped. Attempt 2 (rerun of the failed job only): all 8 jobs green. The commit changed only cards and .gitignore. Locally (Brave, macOS) the test passes. Cause unknown: not explained, not shown to be a flake. Six earlier completed main runs were green. Watch for a repeat; if it recurs, read hasTransparentPixels and the runner's Chromium version first.
 Read 2026-12-13: the test passes only if some pixel has alpha below 255 (hasTransparentPixels, sbb-svg2png.test.js L54-60); sbb-svg2png.cjs makes the PNG transparent only through screenshot omitBackground (L1041-1048, L1466). So the failing runs returned a fully opaque PNG, i.e. the browser ignored omitBackground in the Coverage job; why is still unknown (not reproduced locally with Brave on macOS). Next step if it repeats: log the runner Chromium version and the alpha of pixel (0,0) in the test.
+
+## CI run 50364580830
+
+2026-12-18, head 0fc2cd5, Coverage job attempt 1: sbb-svg2png.test.js:260 'should render with transparent background' failed on the initial run and both retries (hasTransparentPixels false); 1004 passed, 1 failed, 115 skipped; peak summed RSS 16845 MB. The Test job does not show this test passing: on a push it runs test-selective against HEAD~1 only. Cause unknown.
