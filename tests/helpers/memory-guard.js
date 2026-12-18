@@ -1,14 +1,14 @@
 /**
  * Memory guard for the vitest run.
  *
- * WHY: on 2026-12-12 local test runs filled the RAM of a 64 GB machine and
- * made it unresponsive. Worker caps alone do not bound memory: every test can
- * spawn CLI node processes and browsers. The guard samples the whole process
+ * WHY: the user reported that local test runs filled the RAM of a 64 GB machine
+ * and made it unresponsive. Worker caps alone do not bound memory: every test
+ * can spawn CLI node processes and browsers. The guard samples the whole process
  * tree of the run and kills it when the summed RSS passes the cap.
  *
- * Limits: sampled (a fast allocation can overshoot between two samples), RSS
- * of shared pages is counted once per process, and it does nothing on Windows
- * (no `ps`).
+ * Limits: sampled (a fast allocation can overshoot between two samples), a page
+ * shared by several processes is counted in each of them (the sum overstates),
+ * and there is no cap on Windows (no `ps`).
  */
 
 import { execFile, execFileSync } from 'child_process';

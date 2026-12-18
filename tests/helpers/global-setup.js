@@ -87,8 +87,8 @@ export default async function globalSetup() {
   const startTime = Date.now();
 
   // RAM ceiling for the whole run (all test processes and browsers together).
-  // WHY 4 GB local: an uncapped run made the developer machine unresponsive.
-  // CI runners are throwaway: there the guard only reports the peak.
+  // WHY 4 GB local: the user reported that a test run made the machine
+  // unresponsive. CI runners are throwaway: there the guard only reports the peak.
   const capMb = Number(process.env.SBB_TEST_MEM_MB) || (process.env.CI ? Infinity : 4096);
   const memoryGuard = startMemoryGuard({ capMb });
 

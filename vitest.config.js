@@ -5,9 +5,10 @@ import { TEST_TIMEOUT_MS, HOOK_TIMEOUT_MS } from './config/timeouts.js';
 // WHY so low on a developer machine: every test file and every concurrent test
 // spawns CLI node processes (and some launch their own browser), so the shared
 // Chromium of tests/helpers/global-setup.js is only part of the memory used.
-// Unbounded local runs (one worker per core, 15 concurrent tests) filled the
-// RAM of a 64 GB machine on 2026-12-12. CI runners are throwaway and keep the
-// higher values. tests/helpers/memory-guard.js enforces the RAM ceiling.
+// The user reported that local test runs filled the RAM of a 64 GB machine;
+// unbounded parallelism (one worker per core, 15 concurrent tests) is the
+// likely cause, not a proven one. CI runners are throwaway and keep the higher
+// values. tests/helpers/memory-guard.js enforces the RAM ceiling.
 //
 // Override with VITEST_MAX_WORKERS (read by vitest itself) and
 // VITEST_MAX_CONCURRENT_TESTS.
