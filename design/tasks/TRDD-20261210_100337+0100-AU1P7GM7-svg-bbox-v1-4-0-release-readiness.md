@@ -4,7 +4,7 @@ title: SVG-BBOX v1.4.0 release readiness
 column: dev
 status: tasked
 created: 2026-12-10T10:03:37+0100
-updated: 2026-12-18T15:53:39+0100
+updated: 2026-12-18T18:46:54+0100
 current-owner: main-agent@svg-bbox
 created-by: main-agent@svg-bbox
 task-type: feature
@@ -23,7 +23,7 @@ eht: [63912HMN, 60I023AM, 3V6OJ74R, UD8U4WOC, TEGZPYA1, NVV8R1VE, XMBC9Q9Z, ZFQU
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-12-18
 
-- 2026-12-18 (supersedes every NEXT below): 1.4.0 is published on GitHub and npm from commit 7911caa (npm gitHead, attestations). The local v1.4.0 tag was moved from 652309e to 7911caa; the old annotated tag object 80c2153 is kept at refs/backup/v1.4.0-local. Issues 5 to 12 are closed, no open Dependabot alert. The user approved on 2026-12-18: full suite under the 4096 MB cap, then, only if it passes, release.sh patch --yes (1.4.1).
+- 2026-12-18 (supersedes every NEXT below): 1.4.0 is published on GitHub and npm from commit 7911caa (npm gitHead, attestations). The local v1.4.0 tag was moved from 652309e to 7911caa; the old annotated tag object 80c2153 is kept at refs/backup/v1.4.0-local. Issues 5 to 12 are closed, no open Dependabot alert. The user approved on 2026-12-18: full suite under the 4096 MB cap, then, only if it passes, release.sh patch --yes (1.4.1). Result the same day: all 66 test files pass under the cap run one file per process (highest peak 3956 MB); a single full run was not retried after the fix. Needed a shipped library change (89b89b6, canvas freed and kept on the CPU), so publishing is being asked again.
 - Not in any release: the sbb-getbbox, chrome-pool, sbb-compare and timeouts changes and package.json. Test memory caps committed locally, unpushed.
 - NEXT: ask the user to run the full suite under the 4096 MB cap and push; then ask ready to publish v1.4.1. Then close VADHXESI, HYW6HHP5 and the other open cards with evidence.
 
