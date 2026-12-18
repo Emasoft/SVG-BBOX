@@ -1103,9 +1103,9 @@
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
 
-      // willReadFrequently keeps the canvas in CPU memory: it is read back once,
-      // and a GPU copy of a canvas this large costs gigabytes.
-      ctx = canvas.getContext('2d', { willReadFrequently: true });
+      // No willReadFrequently: it saves gigabytes, but software rasterization
+      // drops faint filter edges (a drop shadow measured up to 2.7 units tighter).
+      ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Failed to get canvas 2D context');
       ctx.clearRect(0, 0, pixelWidth, pixelHeight);
       ctx.drawImage(img, 0, 0, pixelWidth, pixelHeight);
